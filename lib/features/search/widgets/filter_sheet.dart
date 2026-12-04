@@ -559,34 +559,62 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
   void _toggleStarredOnly(
     FilterCriteria filter,
     SearchFilterViewModel? viewModel,
-    bool starredOnly,
   ) {
     if (widget.isScoped) {
+      final clear = filter.isStarred != null;
       widget.onScopedFilterChanged!(
-        filter.copyWith(
-          isStarred: starredOnly ? true : null,
-          clearStarred: !starredOnly,
-        ),
+        filter.copyWith(isStarred: clear ? null : true, clearStarred: clear),
       );
     } else {
-      viewModel?.toggleStarredOnly(starredOnly);
+      viewModel?.toggleStarredOnly(filter.isStarred == null);
+    }
+  }
+
+  void _toggleExcludeStarred(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+  ) {
+    if (widget.isScoped) {
+      final clear = filter.isStarred == false;
+      widget.onScopedFilterChanged!(
+        filter.copyWith(isStarred: clear ? null : false, clearStarred: clear),
+      );
+    } else {
+      viewModel?.toggleExcludeStarred();
     }
   }
 
   void _toggleArchiveRecoveredOnly(
     FilterCriteria filter,
     SearchFilterViewModel? viewModel,
-    bool archiveRecoveredOnly,
   ) {
     if (widget.isScoped) {
+      final clear = filter.isArchiveRecovered != null;
       widget.onScopedFilterChanged!(
         filter.copyWith(
-          isArchiveRecovered: archiveRecoveredOnly ? true : null,
-          clearArchiveRecovered: !archiveRecoveredOnly,
+          isArchiveRecovered: clear ? null : true,
+          clearArchiveRecovered: clear,
         ),
       );
     } else {
-      viewModel?.toggleArchiveRecoveredOnly(archiveRecoveredOnly);
+      viewModel?.toggleArchiveRecoveredOnly(filter.isArchiveRecovered == null);
+    }
+  }
+
+  void _toggleExcludeArchiveRecovered(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+  ) {
+    if (widget.isScoped) {
+      final clear = filter.isArchiveRecovered == false;
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          isArchiveRecovered: clear ? null : false,
+          clearArchiveRecovered: clear,
+        ),
+      );
+    } else {
+      viewModel?.toggleExcludeArchiveRecovered();
     }
   }
 
@@ -640,6 +668,14 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     MediaType type,
   ) {
     if (widget.isScoped) {
+      final excluded = Set<MediaType>.from(filter.excludedMediaTypes);
+      if (excluded.contains(type)) {
+        excluded.remove(type);
+        widget.onScopedFilterChanged!(
+          filter.copyWith(excludedMediaTypes: excluded),
+        );
+        return;
+      }
       final updated = Set<MediaType>.from(filter.selectedMediaTypes);
       if (updated.contains(type)) {
         updated.remove(type);
@@ -654,25 +690,120 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     }
   }
 
+  void _toggleExcludeMediaType(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+    MediaType type,
+  ) {
+    if (widget.isScoped) {
+      final excluded = Set<MediaType>.from(filter.excludedMediaTypes);
+      if (excluded.contains(type)) {
+        excluded.remove(type);
+        widget.onScopedFilterChanged!(
+          filter.copyWith(excludedMediaTypes: excluded),
+        );
+        return;
+      }
+      final selected = Set<MediaType>.from(filter.selectedMediaTypes)
+        ..remove(type);
+      excluded.add(type);
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          selectedMediaTypes: selected,
+          excludedMediaTypes: excluded,
+        ),
+      );
+    } else {
+      viewModel?.toggleExcludeMediaType(type);
+    }
+  }
+
+  ({Set<String> selected, Set<String> excluded}) _applyStringToggle({
+    required Set<String> selected,
+    required Set<String> excluded,
+    required String value,
+    required bool caseInsensitive,
+  }) {
+    bool matches(String a, String b) =>
+        caseInsensitive ? a.toLowerCase() == b.toLowerCase() : a == b;
+
+    final nextExcluded = Set<String>.from(excluded);
+    if (nextExcluded.any((s) => matches(s, value))) {
+      nextExcluded.removeWhere((s) => matches(s, value));
+      return (selected: Set<String>.from(selected), excluded: nextExcluded);
+    }
+    final nextSelected = Set<String>.from(selected);
+    if (nextSelected.any((s) => matches(s, value))) {
+      nextSelected.removeWhere((s) => matches(s, value));
+    } else {
+      nextSelected.add(value);
+    }
+    return (selected: nextSelected, excluded: nextExcluded);
+  }
+
+  ({Set<String> selected, Set<String> excluded}) _applyStringExclude({
+    required Set<String> selected,
+    required Set<String> excluded,
+    required String value,
+    required bool caseInsensitive,
+  }) {
+    bool matches(String a, String b) =>
+        caseInsensitive ? a.toLowerCase() == b.toLowerCase() : a == b;
+
+    final nextExcluded = Set<String>.from(excluded);
+    if (nextExcluded.any((s) => matches(s, value))) {
+      nextExcluded.removeWhere((s) => matches(s, value));
+      return (selected: Set<String>.from(selected), excluded: nextExcluded);
+    }
+    final nextSelected = Set<String>.from(selected)
+      ..removeWhere((s) => matches(s, value));
+    nextExcluded.add(value);
+    return (selected: nextSelected, excluded: nextExcluded);
+  }
+
   void _toggleSubreddit(
     FilterCriteria filter,
     SearchFilterViewModel? viewModel,
     String subreddit,
   ) {
     if (widget.isScoped) {
-      final lower = subreddit.toLowerCase();
-      final updated = Set<String>.from(filter.selectedSubreddits);
-      final hadMatch = updated.any((s) => s.toLowerCase() == lower);
-      if (hadMatch) {
-        updated.removeWhere((s) => s.toLowerCase() == lower);
-      } else {
-        updated.add(subreddit);
-      }
+      final res = _applyStringToggle(
+        selected: filter.selectedSubreddits,
+        excluded: filter.excludedSubreddits,
+        value: subreddit,
+        caseInsensitive: true,
+      );
       widget.onScopedFilterChanged!(
-        filter.copyWith(selectedSubreddits: updated),
+        filter.copyWith(
+          selectedSubreddits: res.selected,
+          excludedSubreddits: res.excluded,
+        ),
       );
     } else {
       viewModel?.toggleSubreddit(subreddit);
+    }
+  }
+
+  void _toggleExcludeSubreddit(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+    String subreddit,
+  ) {
+    if (widget.isScoped) {
+      final res = _applyStringExclude(
+        selected: filter.selectedSubreddits,
+        excluded: filter.excludedSubreddits,
+        value: subreddit,
+        caseInsensitive: true,
+      );
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          selectedSubreddits: res.selected,
+          excludedSubreddits: res.excluded,
+        ),
+      );
+    } else {
+      viewModel?.toggleExcludeSubreddit(subreddit);
     }
   }
 
@@ -682,17 +813,43 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     String author,
   ) {
     if (widget.isScoped) {
-      final lower = author.toLowerCase();
-      final updated = Set<String>.from(filter.selectedAuthors);
-      final hadMatch = updated.any((a) => a.toLowerCase() == lower);
-      if (hadMatch) {
-        updated.removeWhere((a) => a.toLowerCase() == lower);
-      } else {
-        updated.add(author);
-      }
-      widget.onScopedFilterChanged!(filter.copyWith(selectedAuthors: updated));
+      final res = _applyStringToggle(
+        selected: filter.selectedAuthors,
+        excluded: filter.excludedAuthors,
+        value: author,
+        caseInsensitive: true,
+      );
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          selectedAuthors: res.selected,
+          excludedAuthors: res.excluded,
+        ),
+      );
     } else {
       viewModel?.toggleAuthor(author);
+    }
+  }
+
+  void _toggleExcludeAuthor(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+    String author,
+  ) {
+    if (widget.isScoped) {
+      final res = _applyStringExclude(
+        selected: filter.selectedAuthors,
+        excluded: filter.excludedAuthors,
+        value: author,
+        caseInsensitive: true,
+      );
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          selectedAuthors: res.selected,
+          excludedAuthors: res.excluded,
+        ),
+      );
+    } else {
+      viewModel?.toggleExcludeAuthor(author);
     }
   }
 
@@ -702,15 +859,43 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     String flair,
   ) {
     if (widget.isScoped) {
-      final updated = Set<String>.from(filter.selectedFlairs);
-      if (updated.contains(flair)) {
-        updated.remove(flair);
-      } else {
-        updated.add(flair);
-      }
-      widget.onScopedFilterChanged!(filter.copyWith(selectedFlairs: updated));
+      final res = _applyStringToggle(
+        selected: filter.selectedFlairs,
+        excluded: filter.excludedFlairs,
+        value: flair,
+        caseInsensitive: false,
+      );
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          selectedFlairs: res.selected,
+          excludedFlairs: res.excluded,
+        ),
+      );
     } else {
       viewModel?.toggleFlair(flair);
+    }
+  }
+
+  void _toggleExcludeFlair(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+    String flair,
+  ) {
+    if (widget.isScoped) {
+      final res = _applyStringExclude(
+        selected: filter.selectedFlairs,
+        excluded: filter.excludedFlairs,
+        value: flair,
+        caseInsensitive: false,
+      );
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          selectedFlairs: res.selected,
+          excludedFlairs: res.excluded,
+        ),
+      );
+    } else {
+      viewModel?.toggleExcludeFlair(flair);
     }
   }
 
@@ -804,8 +989,8 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     final isSidePanel = widget.isSidePanel;
     final isAllSelected =
         filter.itemType == null &&
-        filter.isStarred != true &&
-        filter.isArchiveRecovered != true &&
+        filter.isStarred == null &&
+        filter.isArchiveRecovered == null &&
         effectiveIsNsfw == null;
 
     final quickAndMediaFilters = Column(
@@ -856,11 +1041,9 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                   _buildCompactChoiceChip(
                     label: 'Starred',
                     isSelected: filter.isStarred == true,
-                    onSelected: () => _toggleStarredOnly(
-                      filter,
-                      viewModel,
-                      filter.isStarred != true,
-                    ),
+                    isExcluded: filter.isStarred == false,
+                    onSelected: () => _toggleStarredOnly(filter, viewModel),
+                    onExcluded: () => _toggleExcludeStarred(filter, viewModel),
                     colorScheme: colorScheme,
                   ),
                   _buildCompactChoiceChip(
@@ -888,11 +1071,11 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                   _buildCompactChoiceChip(
                     label: 'Archived',
                     isSelected: filter.isArchiveRecovered == true,
-                    onSelected: () => _toggleArchiveRecoveredOnly(
-                      filter,
-                      viewModel,
-                      filter.isArchiveRecovered != true,
-                    ),
+                    isExcluded: filter.isArchiveRecovered == false,
+                    onSelected: () =>
+                        _toggleArchiveRecoveredOnly(filter, viewModel),
+                    onExcluded: () =>
+                        _toggleExcludeArchiveRecovered(filter, viewModel),
                     colorScheme: colorScheme,
                   ),
                 ],
@@ -926,11 +1109,17 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                       final isSelected = filter.selectedMediaTypes.contains(
                         opt.$1,
                       );
+                      final isExcluded = filter.excludedMediaTypes.contains(
+                        opt.$1,
+                      );
                       return _buildCompactChoiceChip(
                         label: opt.$2,
                         isSelected: isSelected,
+                        isExcluded: isExcluded,
                         onSelected: () =>
                             _toggleMediaType(filter, viewModel, opt.$1),
+                        onExcluded: () =>
+                            _toggleExcludeMediaType(filter, viewModel, opt.$1),
                         colorScheme: colorScheme,
                       );
                     }).toList(),
@@ -1052,7 +1241,12 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     if (widget.showSubredditsTab) ...[
                       _buildEntityTab(
                         label: 'Subreddits',
-                        count: filter.selectedSubreddits.length,
+                        count:
+                            filter.selectedSubreddits.length +
+                            filter.excludedSubreddits.length,
+                        isExclusionOnly:
+                            filter.selectedSubreddits.isEmpty &&
+                            filter.excludedSubreddits.isNotEmpty,
                         isSelected:
                             _currentEntity == _CompactEntityCategory.subreddits,
                         onTap: () =>
@@ -1064,7 +1258,12 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     if (widget.showAuthorsTab) ...[
                       _buildEntityTab(
                         label: 'Authors',
-                        count: filter.selectedAuthors.length,
+                        count:
+                            filter.selectedAuthors.length +
+                            filter.excludedAuthors.length,
+                        isExclusionOnly:
+                            filter.selectedAuthors.isEmpty &&
+                            filter.excludedAuthors.isNotEmpty,
                         isSelected:
                             _currentEntity == _CompactEntityCategory.authors,
                         onTap: () =>
@@ -1075,7 +1274,12 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     ],
                     _buildEntityTab(
                       label: 'Flairs',
-                      count: filter.selectedFlairs.length,
+                      count:
+                          filter.selectedFlairs.length +
+                          filter.excludedFlairs.length,
+                      isExclusionOnly:
+                          filter.selectedFlairs.isEmpty &&
+                          filter.excludedFlairs.isNotEmpty,
                       isSelected:
                           _currentEntity == _CompactEntityCategory.flairs,
                       onTap: () => _selectEntity(_CompactEntityCategory.flairs),
@@ -1101,6 +1305,25 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
             viewModel,
             colorScheme,
             scrollController,
+          ),
+        ),
+        SafeArea(
+          top: false,
+          bottom: !isFloating && !isSidePanel,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+            child: Text(
+              theme.platform == TargetPlatform.windows ||
+                      theme.platform == TargetPlatform.macOS ||
+                      theme.platform == TargetPlatform.linux
+                  ? 'Right-click or hold a chip to exclude'
+                  : 'Hold a chip to exclude',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+            ),
           ),
         ),
       ],
@@ -1215,11 +1438,19 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
         final selectedLowers = {
           for (final sel in filter.selectedSubreddits) sel.toLowerCase(),
         };
+        final excludedLowers = {
+          for (final exc in filter.excludedSubreddits) exc.toLowerCase(),
+        };
         final displayList = <(String, int)>[
           for (final sel in filter.selectedSubreddits)
             resultMap[sel.toLowerCase()] ?? (sel, 0),
+          for (final exc in filter.excludedSubreddits)
+            if (!selectedLowers.contains(exc.toLowerCase()))
+              resultMap[exc.toLowerCase()] ?? (exc, 0),
           for (final s in results)
-            if (!selectedLowers.contains(s.$1.toLowerCase())) s,
+            if (!selectedLowers.contains(s.$1.toLowerCase()) &&
+                !excludedLowers.contains(s.$1.toLowerCase()))
+              s,
         ];
 
         if (_isLoadingSubs && _subResults == null) {
@@ -1273,13 +1504,19 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                   final isSelected = selectedLowers.contains(
                     name.toLowerCase(),
                   );
+                  final isExcluded = excludedLowers.contains(
+                    name.toLowerCase(),
+                  );
                   final label = count > 0
                       ? '${SavedItem.formatSubreddit(name)} ($count)'
                       : SavedItem.formatSubreddit(name);
                   return _buildEntityChip(
                     label: label,
                     isSelected: isSelected,
+                    isExcluded: isExcluded,
                     onSelected: () => _toggleSubreddit(filter, viewModel, name),
+                    onExcluded: () =>
+                        _toggleExcludeSubreddit(filter, viewModel, name),
                     colorScheme: colorScheme,
                   );
                 }).toList(),
@@ -1294,11 +1531,19 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
         final selectedLowers = {
           for (final sel in filter.selectedAuthors) sel.toLowerCase(),
         };
+        final excludedLowers = {
+          for (final exc in filter.excludedAuthors) exc.toLowerCase(),
+        };
         final displayList = <(String, int)>[
           for (final sel in filter.selectedAuthors)
             resultMap[sel.toLowerCase()] ?? (sel, 0),
+          for (final exc in filter.excludedAuthors)
+            if (!selectedLowers.contains(exc.toLowerCase()))
+              resultMap[exc.toLowerCase()] ?? (exc, 0),
           for (final a in results)
-            if (!selectedLowers.contains(a.$1.toLowerCase())) a,
+            if (!selectedLowers.contains(a.$1.toLowerCase()) &&
+                !excludedLowers.contains(a.$1.toLowerCase()))
+              a,
         ];
 
         if (_isLoadingAuthors && _authorResults == null) {
@@ -1352,11 +1597,17 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                   final isSelected = selectedLowers.contains(
                     name.toLowerCase(),
                   );
+                  final isExcluded = excludedLowers.contains(
+                    name.toLowerCase(),
+                  );
                   final label = count > 0 ? 'u/$name ($count)' : 'u/$name';
                   return _buildEntityChip(
                     label: label,
                     isSelected: isSelected,
+                    isExcluded: isExcluded,
                     onSelected: () => _toggleAuthor(filter, viewModel, name),
+                    onExcluded: () =>
+                        _toggleExcludeAuthor(filter, viewModel, name),
                     colorScheme: colorScheme,
                   );
                 }).toList(),
@@ -1370,8 +1621,13 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
         final resultMap = {for (final f in results) f.$1: f};
         final displayList = <(String, int)>[
           for (final sel in filter.selectedFlairs) resultMap[sel] ?? (sel, 0),
+          for (final exc in filter.excludedFlairs)
+            if (!filter.selectedFlairs.contains(exc))
+              resultMap[exc] ?? (exc, 0),
           for (final f in results)
-            if (!filter.selectedFlairs.contains(f.$1)) f,
+            if (!filter.selectedFlairs.contains(f.$1) &&
+                !filter.excludedFlairs.contains(f.$1))
+              f,
         ];
 
         if (_isLoadingFlairs && _flairResults == null) {
@@ -1423,11 +1679,15 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                   final flair = f.$1;
                   final count = f.$2;
                   final isSelected = filter.selectedFlairs.contains(flair);
+                  final isExcluded = filter.excludedFlairs.contains(flair);
                   final label = count > 0 ? '$flair ($count)' : flair;
                   return _buildEntityChip(
                     label: label,
                     isSelected: isSelected,
+                    isExcluded: isExcluded,
                     onSelected: () => _toggleFlair(filter, viewModel, flair),
+                    onExcluded: () =>
+                        _toggleExcludeFlair(filter, viewModel, flair),
                     colorScheme: colorScheme,
                   );
                 }).toList(),
@@ -1438,48 +1698,105 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     }
   }
 
-  Widget _buildCompactChoiceChip({
+  Widget _buildFilterChip({
     required String label,
     required bool isSelected,
+    bool isExcluded = false,
     required VoidCallback onSelected,
+    VoidCallback? onExcluded,
     required ColorScheme colorScheme,
+    required EdgeInsets padding,
+    required double borderRadius,
+    required Duration animationDuration,
   }) {
+    final backgroundColor = isExcluded
+        ? colorScheme.errorContainer
+        : isSelected
+        ? colorScheme.primary
+        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35);
+    final borderColor = isExcluded
+        ? colorScheme.error.withValues(alpha: 0.45)
+        : isSelected
+        ? Colors.transparent
+        : colorScheme.outlineVariant.withValues(alpha: 0.3);
+    final foregroundColor = isExcluded
+        ? colorScheme.onErrorContainer
+        : isSelected
+        ? colorScheme.onPrimary
+        : colorScheme.onSurface;
+    final active = isSelected || isExcluded;
+
+    void handleExclude() {
+      HapticFeedback.mediumImpact();
+      onExcluded!();
+    }
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
         HapticFeedback.selectionClick();
         onSelected();
       },
+      onLongPress: onExcluded != null ? handleExclude : null,
+      onSecondaryTap: onExcluded != null ? handleExclude : null,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+        duration: animationDuration,
+        padding: padding,
         decoration: BoxDecoration(
-          color: isSelected
-              ? colorScheme.primary
-              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: isSelected
-                ? Colors.transparent
-                : colorScheme.outlineVariant.withValues(alpha: 0.3),
-            width: 0.9,
-          ),
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: Border.all(color: borderColor, width: 0.9),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isExcluded) ...[
+              Icon(Icons.block_rounded, size: 11, color: foregroundColor),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: foregroundColor,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCompactChoiceChip({
+    required String label,
+    required bool isSelected,
+    bool isExcluded = false,
+    required VoidCallback onSelected,
+    VoidCallback? onExcluded,
+    required ColorScheme colorScheme,
+  }) {
+    return _buildFilterChip(
+      label: label,
+      isSelected: isSelected,
+      isExcluded: isExcluded,
+      onSelected: onSelected,
+      onExcluded: onExcluded,
+      colorScheme: colorScheme,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+      borderRadius: 9,
+      animationDuration: const Duration(milliseconds: 150),
     );
   }
 
   Widget _buildEntityTab({
     required String label,
     required int count,
+    bool isExclusionOnly = false,
     required bool isSelected,
     required VoidCallback onTap,
     required ColorScheme colorScheme,
@@ -1532,7 +1849,9 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     vertical: 0.5,
                   ),
                   decoration: BoxDecoration(
-                    color: colorScheme.primary,
+                    color: isExclusionOnly
+                        ? colorScheme.error
+                        : colorScheme.primary,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1540,7 +1859,9 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w800,
-                      color: colorScheme.onPrimary,
+                      color: isExclusionOnly
+                          ? colorScheme.onError
+                          : colorScheme.onPrimary,
                     ),
                   ),
                 ),
@@ -1555,39 +1876,21 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
   Widget _buildEntityChip({
     required String label,
     required bool isSelected,
+    bool isExcluded = false,
     required VoidCallback onSelected,
+    VoidCallback? onExcluded,
     required ColorScheme colorScheme,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onSelected();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 130),
-        padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? colorScheme.primary
-              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected
-                ? Colors.transparent
-                : colorScheme.outlineVariant.withValues(alpha: 0.3),
-            width: 0.9,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-          ),
-        ),
-      ),
+    return _buildFilterChip(
+      label: label,
+      isSelected: isSelected,
+      isExcluded: isExcluded,
+      onSelected: onSelected,
+      onExcluded: onExcluded,
+      colorScheme: colorScheme,
+      padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 4),
+      borderRadius: 8,
+      animationDuration: const Duration(milliseconds: 130),
     );
   }
 }

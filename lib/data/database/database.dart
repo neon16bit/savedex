@@ -490,9 +490,13 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<SavedItemEntry>> watchFilteredSavedItems({
     String? searchQuery,
     Set<String> subreddits = const {},
+    Set<String> excludedSubreddits = const {},
     Set<String> authors = const {},
+    Set<String> excludedAuthors = const {},
     Set<String> flairs = const {},
+    Set<String> excludedFlairs = const {},
     Set<MediaType> mediaTypes = const {},
+    Set<MediaType> excludedMediaTypes = const {},
     ItemType? itemType,
     EnrichmentStatus? enrichmentStatus,
     bool? isNsfw,
@@ -543,6 +547,12 @@ class AppDatabase extends _$AppDatabase {
             predicate & tbl.subreddit.collate(Collate.noCase).isIn(subreddits);
       }
 
+      if (excludedSubreddits.isNotEmpty) {
+        predicate =
+            predicate &
+            tbl.subreddit.collate(Collate.noCase).isNotIn(excludedSubreddits);
+      }
+
       if (authors.isNotEmpty) {
         predicate =
             predicate &
@@ -551,13 +561,33 @@ class AppDatabase extends _$AppDatabase {
                 .isIn(authors);
       }
 
+      if (excludedAuthors.isNotEmpty) {
+        predicate =
+            predicate &
+            coalesce([tbl.author, const Constant('')])
+                .collate(Collate.noCase)
+                .isNotIn(excludedAuthors);
+      }
+
       if (flairs.isNotEmpty) {
         predicate = predicate & tbl.postFlair.isIn(flairs);
+      }
+
+      if (excludedFlairs.isNotEmpty) {
+        predicate =
+            predicate &
+            (tbl.postFlair.isNull() | tbl.postFlair.isNotIn(excludedFlairs));
       }
 
       if (mediaTypes.isNotEmpty) {
         predicate =
             predicate & tbl.mediaType.isIn(mediaTypes.map((m) => m.index));
+      }
+
+      if (excludedMediaTypes.isNotEmpty) {
+        predicate =
+            predicate &
+            tbl.mediaType.isNotIn(excludedMediaTypes.map((m) => m.index));
       }
 
       if (dateRangeStart != null) {
@@ -901,11 +931,23 @@ class AppDatabase extends _$AppDatabase {
       );
       vars.addAll(filter.selectedSubreddits.map(Variable.withString));
     }
+    if (filter.excludedSubreddits.isNotEmpty) {
+      where.add(
+        's.subreddit COLLATE NOCASE NOT IN (${List.filled(filter.excludedSubreddits.length, '?').join(',')})',
+      );
+      vars.addAll(filter.excludedSubreddits.map(Variable.withString));
+    }
     if (filter.selectedAuthors.isNotEmpty) {
       where.add(
         "COALESCE(s.author, '') COLLATE NOCASE IN (${List.filled(filter.selectedAuthors.length, '?').join(',')})",
       );
       vars.addAll(filter.selectedAuthors.map(Variable.withString));
+    }
+    if (filter.excludedAuthors.isNotEmpty) {
+      where.add(
+        "COALESCE(s.author, '') COLLATE NOCASE NOT IN (${List.filled(filter.excludedAuthors.length, '?').join(',')})",
+      );
+      vars.addAll(filter.excludedAuthors.map(Variable.withString));
     }
     if (filter.selectedFlairs.isNotEmpty) {
       where.add(
@@ -913,12 +955,26 @@ class AppDatabase extends _$AppDatabase {
       );
       vars.addAll(filter.selectedFlairs.map(Variable.withString));
     }
+    if (filter.excludedFlairs.isNotEmpty) {
+      where.add(
+        '(s.post_flair IS NULL OR s.post_flair NOT IN (${List.filled(filter.excludedFlairs.length, '?').join(',')}))',
+      );
+      vars.addAll(filter.excludedFlairs.map(Variable.withString));
+    }
     if (filter.selectedMediaTypes.isNotEmpty) {
       where.add(
         's.media_type IN (${List.filled(filter.selectedMediaTypes.length, '?').join(',')})',
       );
       vars.addAll(
         filter.selectedMediaTypes.map((m) => Variable.withInt(m.index)),
+      );
+    }
+    if (filter.excludedMediaTypes.isNotEmpty) {
+      where.add(
+        's.media_type NOT IN (${List.filled(filter.excludedMediaTypes.length, '?').join(',')})',
+      );
+      vars.addAll(
+        filter.excludedMediaTypes.map((m) => Variable.withInt(m.index)),
       );
     }
     if (filter.dateRangeStart != null) {

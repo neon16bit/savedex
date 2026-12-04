@@ -209,10 +209,23 @@ class SavedFeedPaginationNotifier extends AsyncNotifier<SavedFeedState> {
         return false;
       }
     }
+    if (f.excludedSubreddits.isNotEmpty) {
+      final itemSub = item.subreddit.toLowerCase();
+      if (f.excludedSubreddits.any((s) => s.toLowerCase() == itemSub)) {
+        return false;
+      }
+    }
     if (f.selectedAuthors.isNotEmpty) {
       final itemAuthor = (item.author ?? '').toLowerCase();
       if (itemAuthor.isEmpty ||
           !f.selectedAuthors.any((a) => a.toLowerCase() == itemAuthor)) {
+        return false;
+      }
+    }
+    if (f.excludedAuthors.isNotEmpty) {
+      final itemAuthor = (item.author ?? '').toLowerCase();
+      if (itemAuthor.isNotEmpty &&
+          f.excludedAuthors.any((a) => a.toLowerCase() == itemAuthor)) {
         return false;
       }
     }
@@ -221,8 +234,17 @@ class SavedFeedPaginationNotifier extends AsyncNotifier<SavedFeedState> {
             !f.selectedFlairs.contains(item.postFlair))) {
       return false;
     }
+    if (f.excludedFlairs.isNotEmpty &&
+        item.postFlair != null &&
+        f.excludedFlairs.contains(item.postFlair)) {
+      return false;
+    }
     if (f.selectedMediaTypes.isNotEmpty &&
         !f.selectedMediaTypes.contains(item.mediaType)) {
+      return false;
+    }
+    if (f.excludedMediaTypes.isNotEmpty &&
+        f.excludedMediaTypes.contains(item.mediaType)) {
       return false;
     }
     if (f.dateRangeStart != null || f.dateRangeEnd != null) {
@@ -525,7 +547,7 @@ class SavedFeedPaginationNotifier extends AsyncNotifier<SavedFeedState> {
     await _runOptimisticMutation(
       itemId: item.id,
       optimisticUpdate: (prev) {
-        if (filter.isStarred == true && !newStarred) {
+        if (filter.isStarred != null && filter.isStarred != newStarred) {
           return prev.copyWith(
             items: prev.items.where((i) => i.id != item.id).toList(),
             totalCount: prev.totalCount > 0 ? prev.totalCount - 1 : 0,

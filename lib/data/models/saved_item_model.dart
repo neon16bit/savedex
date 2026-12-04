@@ -612,9 +612,13 @@ class Collection {
 class FilterCriteria {
   final String? searchQuery;
   final Set<String> selectedSubreddits;
+  final Set<String> excludedSubreddits;
   final Set<String> selectedAuthors;
+  final Set<String> excludedAuthors;
   final Set<String> selectedFlairs;
+  final Set<String> excludedFlairs;
   final Set<MediaType> selectedMediaTypes;
+  final Set<MediaType> excludedMediaTypes;
   final ItemType? itemType; // null = all, post, comment
   final EnrichmentStatus? enrichmentStatus;
   final bool? isNsfw;
@@ -630,9 +634,13 @@ class FilterCriteria {
   const FilterCriteria({
     this.searchQuery,
     this.selectedSubreddits = const {},
+    this.excludedSubreddits = const {},
     this.selectedAuthors = const {},
+    this.excludedAuthors = const {},
     this.selectedFlairs = const {},
+    this.excludedFlairs = const {},
     this.selectedMediaTypes = const {},
+    this.excludedMediaTypes = const {},
     this.itemType,
     this.enrichmentStatus,
     this.isNsfw,
@@ -652,9 +660,13 @@ class FilterCriteria {
 
   bool get hasActiveNonSearchFilters =>
       selectedSubreddits.isNotEmpty ||
+      excludedSubreddits.isNotEmpty ||
       selectedAuthors.isNotEmpty ||
+      excludedAuthors.isNotEmpty ||
       selectedFlairs.isNotEmpty ||
+      excludedFlairs.isNotEmpty ||
       selectedMediaTypes.isNotEmpty ||
+      excludedMediaTypes.isNotEmpty ||
       itemType != null ||
       enrichmentStatus != null ||
       isNsfw != null ||
@@ -667,9 +679,13 @@ class FilterCriteria {
   FilterCriteria copyWith({
     String? searchQuery,
     Set<String>? selectedSubreddits,
+    Set<String>? excludedSubreddits,
     Set<String>? selectedAuthors,
+    Set<String>? excludedAuthors,
     Set<String>? selectedFlairs,
+    Set<String>? excludedFlairs,
     Set<MediaType>? selectedMediaTypes,
+    Set<MediaType>? excludedMediaTypes,
     ItemType? itemType,
     EnrichmentStatus? enrichmentStatus,
     bool? isNsfw,
@@ -695,9 +711,13 @@ class FilterCriteria {
     return FilterCriteria(
       searchQuery: clearSearchQuery ? null : (searchQuery ?? this.searchQuery),
       selectedSubreddits: selectedSubreddits ?? this.selectedSubreddits,
+      excludedSubreddits: excludedSubreddits ?? this.excludedSubreddits,
       selectedAuthors: selectedAuthors ?? this.selectedAuthors,
+      excludedAuthors: excludedAuthors ?? this.excludedAuthors,
       selectedFlairs: selectedFlairs ?? this.selectedFlairs,
+      excludedFlairs: excludedFlairs ?? this.excludedFlairs,
       selectedMediaTypes: selectedMediaTypes ?? this.selectedMediaTypes,
+      excludedMediaTypes: excludedMediaTypes ?? this.excludedMediaTypes,
       itemType: clearItemType ? null : (itemType ?? this.itemType),
       enrichmentStatus: clearEnrichmentStatus
           ? null
@@ -727,9 +747,13 @@ class FilterCriteria {
     return other is FilterCriteria &&
         other.searchQuery == searchQuery &&
         setEquals(other.selectedSubreddits, selectedSubreddits) &&
+        setEquals(other.excludedSubreddits, excludedSubreddits) &&
         setEquals(other.selectedAuthors, selectedAuthors) &&
+        setEquals(other.excludedAuthors, excludedAuthors) &&
         setEquals(other.selectedFlairs, selectedFlairs) &&
+        setEquals(other.excludedFlairs, excludedFlairs) &&
         setEquals(other.selectedMediaTypes, selectedMediaTypes) &&
+        setEquals(other.excludedMediaTypes, excludedMediaTypes) &&
         other.itemType == itemType &&
         other.enrichmentStatus == enrichmentStatus &&
         other.isNsfw == isNsfw &&
@@ -744,12 +768,16 @@ class FilterCriteria {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     searchQuery,
     Object.hashAllUnordered(selectedSubreddits),
+    Object.hashAllUnordered(excludedSubreddits),
     Object.hashAllUnordered(selectedAuthors),
+    Object.hashAllUnordered(excludedAuthors),
     Object.hashAllUnordered(selectedFlairs),
+    Object.hashAllUnordered(excludedFlairs),
     Object.hashAllUnordered(selectedMediaTypes),
+    Object.hashAllUnordered(excludedMediaTypes),
     itemType,
     enrichmentStatus,
     isNsfw,
@@ -761,7 +789,7 @@ class FilterCriteria {
     groupCommentsByPost,
     dateRangeStart,
     dateRangeEnd,
-  );
+  ]);
 }
 
 class ImportSummary {

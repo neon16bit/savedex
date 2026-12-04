@@ -23,6 +23,12 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
 
   void toggleSubreddit(String subreddit) {
     final lower = subreddit.toLowerCase();
+    final excluded = Set<String>.from(state.excludedSubreddits);
+    if (excluded.any((s) => s.toLowerCase() == lower)) {
+      excluded.removeWhere((s) => s.toLowerCase() == lower);
+      state = state.copyWith(excludedSubreddits: excluded);
+      return;
+    }
     final updated = Set<String>.from(state.selectedSubreddits);
     final hadMatch = updated.any((s) => s.toLowerCase() == lower);
     if (hadMatch) {
@@ -33,8 +39,31 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
     state = state.copyWith(selectedSubreddits: updated);
   }
 
+  void toggleExcludeSubreddit(String subreddit) {
+    final lower = subreddit.toLowerCase();
+    final excluded = Set<String>.from(state.excludedSubreddits);
+    if (excluded.any((s) => s.toLowerCase() == lower)) {
+      excluded.removeWhere((s) => s.toLowerCase() == lower);
+      state = state.copyWith(excludedSubreddits: excluded);
+      return;
+    }
+    final selected = Set<String>.from(state.selectedSubreddits)
+      ..removeWhere((s) => s.toLowerCase() == lower);
+    excluded.add(subreddit);
+    state = state.copyWith(
+      selectedSubreddits: selected,
+      excludedSubreddits: excluded,
+    );
+  }
+
   void toggleAuthor(String author) {
     final lower = author.toLowerCase();
+    final excluded = Set<String>.from(state.excludedAuthors);
+    if (excluded.any((a) => a.toLowerCase() == lower)) {
+      excluded.removeWhere((a) => a.toLowerCase() == lower);
+      state = state.copyWith(excludedAuthors: excluded);
+      return;
+    }
     final updated = Set<String>.from(state.selectedAuthors);
     final hadMatch = updated.any((a) => a.toLowerCase() == lower);
     if (hadMatch) {
@@ -45,7 +74,30 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
     state = state.copyWith(selectedAuthors: updated);
   }
 
+  void toggleExcludeAuthor(String author) {
+    final lower = author.toLowerCase();
+    final excluded = Set<String>.from(state.excludedAuthors);
+    if (excluded.any((a) => a.toLowerCase() == lower)) {
+      excluded.removeWhere((a) => a.toLowerCase() == lower);
+      state = state.copyWith(excludedAuthors: excluded);
+      return;
+    }
+    final selected = Set<String>.from(state.selectedAuthors)
+      ..removeWhere((a) => a.toLowerCase() == lower);
+    excluded.add(author);
+    state = state.copyWith(
+      selectedAuthors: selected,
+      excludedAuthors: excluded,
+    );
+  }
+
   void toggleFlair(String flair) {
+    final excluded = Set<String>.from(state.excludedFlairs);
+    if (excluded.contains(flair)) {
+      excluded.remove(flair);
+      state = state.copyWith(excludedFlairs: excluded);
+      return;
+    }
     final updated = Set<String>.from(state.selectedFlairs);
     if (updated.contains(flair)) {
       updated.remove(flair);
@@ -55,8 +107,26 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
     state = state.copyWith(selectedFlairs: updated);
   }
 
+  void toggleExcludeFlair(String flair) {
+    final excluded = Set<String>.from(state.excludedFlairs);
+    if (excluded.contains(flair)) {
+      excluded.remove(flair);
+      state = state.copyWith(excludedFlairs: excluded);
+      return;
+    }
+    final selected = Set<String>.from(state.selectedFlairs)..remove(flair);
+    excluded.add(flair);
+    state = state.copyWith(selectedFlairs: selected, excludedFlairs: excluded);
+  }
+
   void selectSingleSubreddit(String subreddit) {
-    state = state.copyWith(selectedSubreddits: {subreddit});
+    final lower = subreddit.toLowerCase();
+    final excluded = Set<String>.from(state.excludedSubreddits)
+      ..removeWhere((s) => s.toLowerCase() == lower);
+    state = state.copyWith(
+      selectedSubreddits: {subreddit},
+      excludedSubreddits: excluded,
+    );
   }
 
   void setSelectedSubreddits(Set<String> subreddits) {
@@ -77,11 +147,18 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
   }
 
   void selectSingleAuthor(String author) {
-    state = state.copyWith(selectedAuthors: {author});
+    final lower = author.toLowerCase();
+    final excluded = Set<String>.from(state.excludedAuthors)
+      ..removeWhere((a) => a.toLowerCase() == lower);
+    state = state.copyWith(
+      selectedAuthors: {author},
+      excludedAuthors: excluded,
+    );
   }
 
   void selectSingleFlair(String flair) {
-    state = state.copyWith(selectedFlairs: {flair});
+    final excluded = Set<String>.from(state.excludedFlairs)..remove(flair);
+    state = state.copyWith(selectedFlairs: {flair}, excludedFlairs: excluded);
   }
 
   void setDateRange(DateTime? start, DateTime? end) {
@@ -105,6 +182,12 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
   }
 
   void toggleMediaType(MediaType type) {
+    final excluded = Set<MediaType>.from(state.excludedMediaTypes);
+    if (excluded.contains(type)) {
+      excluded.remove(type);
+      state = state.copyWith(excludedMediaTypes: excluded);
+      return;
+    }
     final updated = Set<MediaType>.from(state.selectedMediaTypes);
     if (updated.contains(type)) {
       updated.remove(type);
@@ -112,6 +195,22 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
       updated.add(type);
     }
     state = state.copyWith(selectedMediaTypes: updated);
+  }
+
+  void toggleExcludeMediaType(MediaType type) {
+    final excluded = Set<MediaType>.from(state.excludedMediaTypes);
+    if (excluded.contains(type)) {
+      excluded.remove(type);
+      state = state.copyWith(excludedMediaTypes: excluded);
+      return;
+    }
+    final selected = Set<MediaType>.from(state.selectedMediaTypes)
+      ..remove(type);
+    excluded.add(type);
+    state = state.copyWith(
+      selectedMediaTypes: selected,
+      excludedMediaTypes: excluded,
+    );
   }
 
   void setItemType(ItemType? type) {
@@ -137,11 +236,27 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
     );
   }
 
+  void toggleExcludeStarred() {
+    if (state.isStarred == false) {
+      state = state.copyWith(clearStarred: true);
+    } else {
+      state = state.copyWith(isStarred: false);
+    }
+  }
+
   void toggleArchiveRecoveredOnly(bool archiveRecoveredOnly) {
     state = state.copyWith(
       isArchiveRecovered: archiveRecoveredOnly ? true : null,
       clearArchiveRecovered: !archiveRecoveredOnly,
     );
+  }
+
+  void toggleExcludeArchiveRecovered() {
+    if (state.isArchiveRecovered == false) {
+      state = state.copyWith(clearArchiveRecovered: true);
+    } else {
+      state = state.copyWith(isArchiveRecovered: false);
+    }
   }
 
   void toggleCollection(int collectionId) {
