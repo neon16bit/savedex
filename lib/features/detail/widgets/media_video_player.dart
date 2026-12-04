@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -8,20 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:savedex/core/providers/providers.dart';
+import 'package:savedex/data/services/media_stream_resolver.dart';
 import 'package:savedex/features/settings/settings_viewmodel.dart';
 import 'package:savedex/shared/widgets/widgets.dart';
-
-class _VideoQuality {
-  final int height;
-  final String label;
-  final String url;
-
-  const _VideoQuality({
-    required this.height,
-    required this.label,
-    required this.url,
-  });
-}
 
 class MediaVideoPlayer extends ConsumerStatefulWidget {
   final String videoUrl;
@@ -42,15 +30,6 @@ class MediaVideoPlayer extends ConsumerStatefulWidget {
 }
 
 class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
-  Map<String, String> get _httpHeaders {
-    final settings = ref.read(settingsViewModelProvider);
-    final effectiveUserAgent = settings.userAgent?.trim() ?? '';
-    return {
-      if (effectiveUserAgent.isNotEmpty) 'User-Agent': effectiveUserAgent,
-      'Accept': '*/*',
-    };
-  }
-
   late final Player _player;
   late final VideoController _controller;
   bool _isMuted = false;
@@ -63,9 +42,10 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
   bool _didReopenAfterVoAttach = false;
   bool _hasAttachedAudioFile = false;
   String? _resolvedVideoUrl;
+  Map<String, String> _resolvedHeaders = const {};
   File? _tempAudioFile;
-  List<_VideoQuality> _qualities = [];
-  _VideoQuality? _selectedQuality;
+  List<MediaQualityOption> _qualities = [];
+  MediaQualityOption? _selectedQuality;
   Timer? _hideControlsTimer;
 
   Duration _position = Duration.zero;
@@ -157,180 +137,36 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
     _initPlayback();
   }
 
-  Future<({String videoUrl, File? audioFile, List<_VideoQuality> qualities})>
-  _resolveRedGifsStream(String url) async {
-    try {
-      final redGifsService = ref.read(redgifsApiServiceProvider);
-      final userAgent = ref.read(settingsViewModelProvider).userAgent?.trim();
-      final info = await redGifsService.fetchVideoInfo(
-        url,
-        userAgent: userAgent,
-      );
-
-      if (info != null && (info.hdUrl != null || info.sdUrl != null)) {
-        final qualities = <_VideoQuality>[
-          if (info.hdUrl != null && info.hdUrl!.isNotEmpty)
-            _VideoQuality(height: 1080, label: 'HD', url: info.hdUrl!),
-          if (info.sdUrl != null && info.sdUrl!.isNotEmpty)
-            _VideoQuality(height: 540, label: 'SD', url: info.sdUrl!),
-        ];
-
-        return (videoUrl: info.bestUrl!, audioFile: null, qualities: qualities);
-      }
-    } catch (e) {
-      debugPrint('RedGifs resolve fallback: $e');
-    }
-
-    final fallback = widget.fallbackUrl;
-    if (fallback != null && fallback.isNotEmpty && fallback != url) {
-      return _resolveStream(fallback);
-    }
-
-    return (videoUrl: url, audioFile: null, qualities: const <_VideoQuality>[]);
-  }
-
-  Future<({String videoUrl, File? audioFile, List<_VideoQuality> qualities})>
-  _resolveStream(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) {
-      return (
-        videoUrl: url,
-        audioFile: null,
-        qualities: const <_VideoQuality>[],
-      );
-    }
-
-    if (uri.host.contains('redgifs.com')) {
-      return _resolveRedGifsStream(url);
-    }
-
-    if (!uri.host.contains('redd.it') || !uri.path.endsWith('.m3u8')) {
-      return (
-        videoUrl: url,
-        audioFile: null,
-        qualities: const <_VideoQuality>[],
-      );
-    }
+  Future<File?> _downloadTempAudioFile(
+    String audioUrl,
+    Map<String, String> headers,
+  ) async {
+    final uri = Uri.tryParse(audioUrl);
+    if (uri == null || !uri.hasScheme) return null;
 
     final client = HttpClient();
     try {
       final req = await client.getUrl(uri);
-      _httpHeaders.forEach(req.headers.set);
-      final res = await req.close().timeout(const Duration(seconds: 5));
-      if (res.statusCode != 200) {
-        return (
-          videoUrl: url,
-          audioFile: null,
-          qualities: const <_VideoQuality>[],
-        );
+      headers.forEach(req.headers.set);
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final mimeType = res.headers.contentType?.mimeType ?? '';
+      if (res.statusCode != 200 || mimeType.contains('html')) {
+        await res.drain<void>();
+        return null;
       }
 
-      final playlist = await res.transform(utf8.decoder).join();
-
-      // match CMAF_<num>.m3u8 and HLS_<num>.m3u8
-      final videoMatches = RegExp(
-        r'\b(CMAF|HLS)_(\d+)\.m3u8\b',
-        caseSensitive: false,
-      ).allMatches(playlist).toList();
-
-      if (videoMatches.isEmpty) {
-        return (
-          videoUrl: url,
-          audioFile: null,
-          qualities: const <_VideoQuality>[],
-        );
-      }
-
-      final qualityMap = <int, _VideoQuality>{};
-      for (final match in videoMatches) {
-        final rawFile = match.group(0)!;
-        final prefix = match.group(1)!.toUpperCase();
-        final height = int.tryParse(match.group(2) ?? '0') ?? 0;
-
-        if (height > 0 && !qualityMap.containsKey(height)) {
-          final ext = prefix == 'CMAF' ? '.mp4' : '.ts';
-          final directFileName = rawFile.replaceAll(
-            RegExp(r'\.m3u8$', caseSensitive: false),
-            ext,
-          );
-          final resolvedUrl = uri.resolve(directFileName).toString();
-          qualityMap[height] = _VideoQuality(
-            height: height,
-            label: '${height}p',
-            url: resolvedUrl,
-          );
-        }
-      }
-
-      // sort highest resolution first
-      final qualities = qualityMap.values.toList()
-        ..sort((a, b) => b.height.compareTo(a.height));
-
-      if (qualities.isEmpty) {
-        return (
-          videoUrl: url,
-          audioFile: null,
-          qualities: const <_VideoQuality>[],
-        );
-      }
-
-      final highestQuality = qualities.first;
-
-      // match CMAF_AUDIO_<bit>.m3u8 (.mp4) and HLS_AUDIO_<bit>_K.m3u8 (.aac)
-      File? localAudioFile;
-      if (!widget.isGif) {
-        final audioMatches = RegExp(
-          r'\b(CMAF|HLS)_AUDIO_(\d+)(?:_K)?\.m3u8\b',
-          caseSensitive: false,
-        ).allMatches(playlist).toList();
-
-        if (audioMatches.isNotEmpty) {
-          audioMatches.sort((a, b) {
-            final bitA = int.tryParse(a.group(2) ?? '0') ?? 0;
-            final bitB = int.tryParse(b.group(2) ?? '0') ?? 0;
-            return bitB.compareTo(bitA);
-          });
-
-          final bestAudioMatch = audioMatches.first;
-          final rawAudioM3u8 = bestAudioMatch.group(0)!;
-          final audioPrefix = bestAudioMatch.group(1)!.toUpperCase();
-          final audioExt = audioPrefix == 'CMAF' ? '.mp4' : '.aac';
-
-          final audioFileName = rawAudioM3u8.replaceAll(
-            RegExp(r'\.m3u8$', caseSensitive: false),
-            audioExt,
-          );
-          final directAudioUri = uri.resolve(audioFileName);
-
-          final audioReq = await client.getUrl(directAudioUri);
-          _httpHeaders.forEach(audioReq.headers.set);
-          final audioRes = await audioReq.close().timeout(
-            const Duration(seconds: 5),
-          );
-          final mimeType = audioRes.headers.contentType?.mimeType ?? '';
-          if (audioRes.statusCode == 200 && !mimeType.contains('html')) {
-            final tempFile = File(
-              '${Directory.systemTemp.path}/savedex_audio_${DateTime.now().microsecondsSinceEpoch}$audioExt',
-            );
-            final bytes = await consolidateHttpClientResponseBytes(audioRes);
-            await tempFile.writeAsBytes(bytes, flush: true);
-            localAudioFile = tempFile;
-          }
-        }
-      }
-
-      return (
-        videoUrl: highestQuality.url,
-        audioFile: localAudioFile,
-        qualities: qualities,
+      final audioExt = uri.path.toLowerCase().endsWith('.mp4')
+          ? '.mp4'
+          : '.aac';
+      final tempFile = File(
+        '${Directory.systemTemp.path}/savedex_audio_${DateTime.now().microsecondsSinceEpoch}$audioExt',
       );
+      final bytes = await consolidateHttpClientResponseBytes(res);
+      await tempFile.writeAsBytes(bytes, flush: true);
+      return tempFile;
     } catch (e) {
-      debugPrint('Reddit HLS resolve fallback: $e');
-      return (
-        videoUrl: url,
-        audioFile: null,
-        qualities: const <_VideoQuality>[],
-      );
+      debugPrint('Playback audio download fallback: $e');
+      return null;
     } finally {
       client.close();
     }
@@ -344,7 +180,7 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
     debugPrint('MPV: Re-opening stream with vo="gpu" already attached...');
 
     await _player.open(
-      Media(_resolvedVideoUrl!, httpHeaders: _httpHeaders),
+      Media(_resolvedVideoUrl!, httpHeaders: _resolvedHeaders),
       play: widget.autoPlay,
     );
   }
@@ -382,15 +218,33 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
     await _controller.platform.future;
     if (!mounted) return;
 
-    final resolved = await _resolveStream(widget.videoUrl);
-    if (!mounted) {
-      resolved.audioFile?.delete().ignore();
-      return;
+    final resolver = ref.read(mediaStreamResolverProvider);
+    final resolved = await resolver.resolveStream(
+      widget.videoUrl,
+      fallbackUrl: widget.fallbackUrl,
+      isGif: widget.isGif,
+      forDownload: false,
+    );
+    if (!mounted) return;
+
+    File? localAudioFile;
+    if (!widget.isGif &&
+        resolved.audioUrl != null &&
+        resolved.audioUrl!.isNotEmpty) {
+      localAudioFile = await _downloadTempAudioFile(
+        resolved.audioUrl!,
+        resolved.headers,
+      );
+      if (!mounted) {
+        localAudioFile?.delete().ignore();
+        return;
+      }
     }
 
     _tempAudioFile?.delete().ignore();
-    _tempAudioFile = resolved.audioFile;
+    _tempAudioFile = localAudioFile;
     _resolvedVideoUrl = resolved.videoUrl;
+    _resolvedHeaders = resolved.headers;
     setState(() {
       _qualities = resolved.qualities;
       _selectedQuality = resolved.qualities.isNotEmpty
@@ -418,12 +272,12 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
       'Opening video URL: $_resolvedVideoUrl (audio:${_tempAudioFile?.path})',
     );
     await _player.open(
-      Media(_resolvedVideoUrl!, httpHeaders: _httpHeaders),
+      Media(_resolvedVideoUrl!, httpHeaders: _resolvedHeaders),
       play: widget.autoPlay,
     );
   }
 
-  Future<void> _changeQuality(_VideoQuality quality) async {
+  Future<void> _changeQuality(MediaQualityOption quality) async {
     if (_selectedQuality?.url == quality.url) return;
 
     final savedPosition = _position;
@@ -440,7 +294,7 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer> {
     await _player.open(
       Media(
         quality.url,
-        httpHeaders: _httpHeaders,
+        httpHeaders: _resolvedHeaders,
         start: savedPosition > Duration.zero ? savedPosition : null,
       ),
       play: wasPlaying,

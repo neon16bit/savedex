@@ -9,6 +9,8 @@ import 'package:savedex/data/services/backup_export_service.dart';
 import 'package:savedex/data/services/arctic_shift_api_service.dart';
 import 'package:savedex/data/services/pullpush_api_service.dart';
 import 'package:savedex/data/services/csv_parser_service.dart';
+import 'package:savedex/data/services/media_download_service.dart';
+import 'package:savedex/data/services/media_stream_resolver.dart';
 import 'package:savedex/data/services/reddit_api_service.dart';
 import 'package:savedex/data/services/redgifs_api_service.dart';
 import 'package:savedex/features/settings/settings_viewmodel.dart';
@@ -73,6 +75,24 @@ final redgifsApiServiceProvider = Provider<RedGifsApiService>((ref) {
   final api = RedGifsApiService();
   ref.onDispose(api.dispose);
   return api;
+});
+
+final mediaStreamResolverProvider = Provider<MediaStreamResolver>((ref) {
+  final redgifs = ref.watch(redgifsApiServiceProvider);
+  final settingsRepo = ref.watch(settingsRepositoryProvider);
+  final resolver = MediaStreamResolver(
+    redGifsApiService: redgifs,
+    userAgentProvider: () => settingsRepo.settings.userAgent,
+  );
+  ref.onDispose(resolver.dispose);
+  return resolver;
+});
+
+final mediaDownloadServiceProvider = Provider<MediaDownloadService>((ref) {
+  final resolver = ref.watch(mediaStreamResolverProvider);
+  final service = MediaDownloadService(streamResolver: resolver);
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 final backupExportServiceProvider = Provider<BackupExportService>((ref) {

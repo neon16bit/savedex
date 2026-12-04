@@ -1,19 +1,15 @@
-import 'dart:io';
-
 import 'package:extended_image/extended_image.dart' hide MediaType;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gal/gal.dart';
-import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:savedex/core/constants/constants.dart';
+import 'package:savedex/core/providers/providers.dart';
 import 'package:savedex/core/utils/external_url_launcher.dart';
 import 'package:savedex/core/utils/responsive_layout.dart';
 import 'package:savedex/data/models/saved_item_model.dart';
+import 'package:savedex/data/services/media_download_service.dart';
+import 'package:savedex/data/services/media_stream_resolver.dart';
 import 'package:savedex/features/detail/widgets/media_video_player.dart';
 import 'package:savedex/shared/widgets/widgets.dart';
 
@@ -240,10 +236,7 @@ class _ItemMediaViewState extends State<ItemMediaView> {
                     final targetHeight = constraints.maxWidth / ratio;
                     final maxH = widget.maxMediaHeight;
                     final boundedHeight = maxH != null
-                        ? targetHeight.clamp(
-                            maxH < 220.0 ? maxH : 220.0,
-                            maxH,
-                          )
+                        ? targetHeight.clamp(maxH < 220.0 ? maxH : 220.0, maxH)
                         : targetHeight;
                     return SizedBox(
                       width: constraints.maxWidth,
@@ -755,15 +748,32 @@ class _FullscreenMediaViewerState extends ConsumerState<FullscreenMediaViewer> {
     if (current.isEmpty) return;
 
     if (_isCurrentGif(current)) {
-      _showGifDownloadDialog();
+      final options = MediaStreamResolver.resolveGifDownloadOptions(
+        item: widget.item,
+        currentUrl: current,
+        isGalleryItem: widget.item.galleryImages.isNotEmpty,
+      );
+      if (options.hasBoth) {
+        _showGifDownloadDialog(options);
+      } else if (options.hasMp4) {
+        _downloadMedia(options.mp4Url!, kind: MediaDownloadKind.video);
+      } else if (options.hasGif) {
+        _downloadMedia(options.gifUrl!, kind: MediaDownloadKind.gif);
+      } else {
+        _downloadMedia(current, kind: MediaDownloadKind.image);
+      }
     } else if (_isCurrentVideo(current)) {
-      _downloadMedia(current, extension: 'mp4');
+      _downloadMedia(
+        current,
+        kind: MediaDownloadKind.video,
+        fallbackUrl: widget.item.fallbackPlayMediaUrl,
+      );
     } else {
-      _downloadMedia(current, extension: 'jpg');
+      _downloadMedia(current, kind: MediaDownloadKind.image);
     }
   }
 
-  void _showGifDownloadDialog() {
+  void _showGifDownloadDialog(GifDownloadOptions options) {
     showFrostedModalBottomSheet(
       context: context,
       builder: (ctx) {
@@ -787,22 +797,30 @@ class _FullscreenMediaViewerState extends ConsumerState<FullscreenMediaViewer> {
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.videocam_rounded),
-                    title: const Text('Save as MP4 Video'),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _downloadMedia(_currentUrl, extension: 'mp4');
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.gif_box_rounded),
-                    title: const Text('Save as GIF Image'),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _downloadMedia(_currentUrl, extension: 'gif');
-                    },
-                  ),
+                  if (options.hasMp4)
+                    ListTile(
+                      leading: const Icon(Icons.videocam_rounded),
+                      title: const Text('Save as MP4 Video'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _downloadMedia(
+                          options.mp4Url!,
+                          kind: MediaDownloadKind.video,
+                        );
+                      },
+                    ),
+                  if (options.hasGif)
+                    ListTile(
+                      leading: const Icon(Icons.gif_box_rounded),
+                      title: const Text('Save as GIF Image'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _downloadMedia(
+                          options.gifUrl!,
+                          kind: MediaDownloadKind.gif,
+                        );
+                      },
+                    ),
                 ],
               ),
             ),
@@ -812,98 +830,69 @@ class _FullscreenMediaViewerState extends ConsumerState<FullscreenMediaViewer> {
     );
   }
 
-  Future<void> _downloadMedia(String url, {required String extension}) async {
+  Future<void> _downloadMedia(
+    String url, {
+    required MediaDownloadKind kind,
+    String? fallbackUrl,
+  }) async {
     if (_isDownloading) return;
     setState(() => _isDownloading = true);
 
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     try {
-      Uint8List? bytes;
+      final downloadService = ref.read(mediaDownloadServiceProvider);
+      final result = await downloadService.downloadAndSave(
+        item: widget.item,
+        url: url,
+        kind: kind,
+        fallbackUrl: fallbackUrl,
+      );
 
-      try {
-        bytes = await getNetworkImageData(url, useCache: true);
-      } catch (_) {
-        bytes = null;
-      }
-
-      if (bytes == null || bytes.isEmpty) {
-        final response = await http
-            .get(Uri.parse(url))
-            .timeout(const Duration(seconds: 40));
-        if (response.statusCode == 200) {
-          bytes = response.bodyBytes;
-        } else {
-          throw Exception('HTTP ${response.statusCode}');
-        }
-      }
-
-      String baseName = 'savedex_media';
-      if (widget.item.title.trim().isNotEmpty) {
-        final sanitized = widget.item.title
-            .trim()
-            .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_')
-            .replaceAll(RegExp(r'_+'), '_');
-        if (sanitized.isNotEmpty) {
-          baseName = sanitized.length > 40
-              ? sanitized.substring(0, 40)
-              : sanitized;
-        }
-      }
-      final filename =
-          '${baseName}_${DateTime.now().millisecondsSinceEpoch}.$extension';
-
-      final mimeType = switch (extension.toLowerCase()) {
-        'mp4' => 'video/mp4',
-        'gif' => 'image/gif',
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => 'image/jpeg',
-      };
-
-      final isDesktopPlatform =
-          defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.linux;
-
-      if (isDesktopPlatform) {
-        final saveUri = await FilePickerPlatform.instance.saveFile(
-          dialogTitle: 'Save File',
-          fileName: filename,
-          mimeType: mimeType,
-          bytes: bytes,
-        );
-        if (saveUri != null) {
-          final filePath = saveUri.toFilePath();
-          final file = File(filePath);
-          if (!await file.exists() || await file.length() == 0) {
-            await file.writeAsBytes(bytes);
-          }
-          if (!mounted) return;
-          showAppSnackBar(context, 'Saved to $filePath');
-        }
-      } else {
-        if (extension == 'mp4') {
-          final tempDir = await getTemporaryDirectory();
-          final tempFile = File(p.join(tempDir.path, filename));
-          await tempFile.writeAsBytes(bytes);
-          await Gal.putVideo(tempFile.path, album: 'Savedex');
-        } else {
-          await Gal.putImageBytes(
-            bytes,
-            album: 'Savedex',
-            name: filename.replaceAll('.$extension', ''),
+      if (result.alreadyInProgress) {
+        if (messenger != null) {
+          showAppSnackBarOnMessenger(
+            messenger,
+            message: 'Download already in progress',
+            colorScheme: colorScheme,
+            isDark: isDark,
           );
         }
+        return;
+      }
 
-        if (!mounted) return;
-        showAppSnackBar(context, 'Saved to gallery');
+      if (result.cancelled) return;
+
+      final audioSuffix = result.audioUnavailableNotice
+          ? ' (video only — audio track unavailable)'
+          : '';
+      final message = result.savedToGallery
+          ? 'Saved to gallery$audioSuffix'
+          : 'Saved to ${result.savedPath}$audioSuffix';
+      if (messenger != null) {
+        showAppSnackBarOnMessenger(
+          messenger,
+          message: message,
+          colorScheme: colorScheme,
+          isDark: isDark,
+        );
       }
     } catch (e) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          'Failed to save: $e',
+      if (messenger != null) {
+        final rawMessage = e.toString();
+        final cleanMessage = rawMessage.startsWith('Exception: ')
+            ? rawMessage.substring('Exception: '.length)
+            : rawMessage;
+        showAppSnackBarOnMessenger(
+          messenger,
+          message: 'Failed to save: $cleanMessage',
+          colorScheme: colorScheme,
+          isDark: isDark,
           isError: true,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 4),
         );
       }
     } finally {
@@ -939,174 +928,177 @@ class _FullscreenMediaViewerState extends ConsumerState<FullscreenMediaViewer> {
               Navigator.of(context).pop(_currentIndex);
             },
             child: Scaffold(
-        backgroundColor: Colors.black,
-        extendBodyBehindAppBar: true,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-          foregroundColor: Colors.white,
-          flexibleSpace: enableFrosted
-              ? FrostedAppBarBackground(
-                  enableBlur: true,
-                  showBottomBorder: false,
-                  surfaceColor: Colors.black,
-                  darkAlpha: 0.45,
-                  lightAlpha: 0.45,
-                )
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.45),
-                  ),
-                  child: const SizedBox.expand(),
+              backgroundColor: Colors.black,
+              extendBodyBehindAppBar: true,
+              appBar: AppBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                surfaceTintColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                flexibleSpace: enableFrosted
+                    ? FrostedAppBarBackground(
+                        enableBlur: true,
+                        showBottomBorder: false,
+                        surfaceColor: Colors.black,
+                        darkAlpha: 0.45,
+                        lightAlpha: 0.45,
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                leading: BackButton(
+                  onPressed: () => Navigator.of(context).pop(_currentIndex),
                 ),
-          leading: BackButton(
-            onPressed: () => Navigator.of(context).pop(_currentIndex),
-          ),
-          title: _mediaUrls.length > 1
-              ? Text(
-                  '${_currentIndex + 1} / ${_mediaUrls.length}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                )
-              : null,
-          actions: [
-            if (_isDownloading)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              )
-            else
-              IconButton(
-                icon: const Icon(Icons.download_rounded),
-                tooltip: 'Download media',
-                onPressed: _handleDownloadTap,
-              ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: Stack(
-          children: [
-            ExtendedImageGesturePageView.builder(
-              controller: _pageController,
-              itemCount: _mediaUrls.length,
-              onPageChanged: (index) => setState(() => _currentIndex = index),
-              itemBuilder: (context, index) {
-                final url = _mediaUrls[index];
-                final isVid = _isCurrentVideo(url);
-                final isG = _isCurrentGif(url);
-
-                if (isVid || isG) {
-                  return Center(
-                    child: MediaVideoPlayer(
-                      videoUrl: url,
-                      fallbackUrl: widget.item.fallbackPlayMediaUrl,
-                      isGif: isG,
-                      autoPlay: true,
-                    ),
-                  );
-                }
-
-                return ExtendedImage.network(
-                  url,
-                  fit: BoxFit.contain,
-                  mode: ExtendedImageMode.gesture,
-                  cache: true,
-                  printError: false,
-                  loadStateChanged: (state) {
-                    if (state.extendedImageLoadState == LoadState.loading) {
-                      return const Center(
+                title: _mediaUrls.length > 1
+                    ? Text(
+                        '${_currentIndex + 1} / ${_mediaUrls.length}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    : null,
+                actions: [
+                  if (_isDownloading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Center(
                         child: SizedBox(
-                          width: 36,
-                          height: 36,
+                          width: 20,
+                          height: 20,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
+                            strokeWidth: 2.2,
                             color: Colors.white,
                           ),
                         ),
-                      );
-                    }
-                    if (state.extendedImageLoadState == LoadState.failed) {
-                      return const Center(
-                        child: Icon(
-                          Icons.broken_image_rounded,
-                          size: 64,
-                          color: Colors.white70,
-                        ),
-                      );
-                    }
-                    return null;
-                  },
-                  initGestureConfigHandler: (state) {
-                    return GestureConfig(
-                      minScale: 0.9,
-                      animationMinScale: 0.7,
-                      maxScale: 4.0,
-                      animationMaxScale: 4.5,
-                      speed: 1.0,
-                      inertialSpeed: 100.0,
-                      initialScale: 1.0,
-                      inPageView: true,
-                    );
-                  },
-                );
-              },
-            ),
+                      ),
+                    )
+                  else
+                    IconButton(
+                      icon: const Icon(Icons.download_rounded),
+                      tooltip: 'Download media',
+                      onPressed: _handleDownloadTap,
+                    ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+              body: Stack(
+                children: [
+                  ExtendedImageGesturePageView.builder(
+                    controller: _pageController,
+                    itemCount: _mediaUrls.length,
+                    onPageChanged: (index) =>
+                        setState(() => _currentIndex = index),
+                    itemBuilder: (context, index) {
+                      final url = _mediaUrls[index];
+                      final isVid = _isCurrentVideo(url);
+                      final isG = _isCurrentGif(url);
 
-            if (isDesktop && _mediaUrls.length > 1) ...[
-              Positioned(
-                left: 16,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: _GalleryNavigationButton(
-                    icon: Icons.chevron_left_rounded,
-                    tooltip: 'Previous media',
-                    enableBlur: enableFrosted,
-                    onPressed: _currentIndex == 0
-                        ? null
-                        : () => _pageController.previousPage(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOut,
+                      if (isVid || isG) {
+                        return Center(
+                          child: MediaVideoPlayer(
+                            videoUrl: url,
+                            fallbackUrl: widget.item.fallbackPlayMediaUrl,
+                            isGif: isG,
+                            autoPlay: true,
                           ),
+                        );
+                      }
+
+                      return ExtendedImage.network(
+                        url,
+                        fit: BoxFit.contain,
+                        mode: ExtendedImageMode.gesture,
+                        cache: true,
+                        printError: false,
+                        loadStateChanged: (state) {
+                          if (state.extendedImageLoadState ==
+                              LoadState.loading) {
+                            return const Center(
+                              child: SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            );
+                          }
+                          if (state.extendedImageLoadState ==
+                              LoadState.failed) {
+                            return const Center(
+                              child: Icon(
+                                Icons.broken_image_rounded,
+                                size: 64,
+                                color: Colors.white70,
+                              ),
+                            );
+                          }
+                          return null;
+                        },
+                        initGestureConfigHandler: (state) {
+                          return GestureConfig(
+                            minScale: 0.9,
+                            animationMinScale: 0.7,
+                            maxScale: 4.0,
+                            animationMaxScale: 4.5,
+                            speed: 1.0,
+                            inertialSpeed: 100.0,
+                            initialScale: 1.0,
+                            inPageView: true,
+                          );
+                        },
+                      );
+                    },
                   ),
-                ),
+
+                  if (isDesktop && _mediaUrls.length > 1) ...[
+                    Positioned(
+                      left: 16,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _GalleryNavigationButton(
+                          icon: Icons.chevron_left_rounded,
+                          tooltip: 'Previous media',
+                          enableBlur: enableFrosted,
+                          onPressed: _currentIndex == 0
+                              ? null
+                              : () => _pageController.previousPage(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOut,
+                                ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 16,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _GalleryNavigationButton(
+                          icon: Icons.chevron_right_rounded,
+                          tooltip: 'Next media',
+                          enableBlur: enableFrosted,
+                          onPressed: _currentIndex == _mediaUrls.length - 1
+                              ? null
+                              : () => _pageController.nextPage(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOut,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              Positioned(
-                right: 16,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: _GalleryNavigationButton(
-                    icon: Icons.chevron_right_rounded,
-                    tooltip: 'Next media',
-                    enableBlur: enableFrosted,
-                    onPressed: _currentIndex == _mediaUrls.length - 1
-                        ? null
-                        : () => _pageController.nextPage(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOut,
-                          ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
+            ),
+          );
 
     return CallbackShortcuts(
       bindings: isDesktop
@@ -1116,9 +1108,8 @@ class _FullscreenMediaViewerState extends ConsumerState<FullscreenMediaViewer> {
                 includeRepeats: false,
               ): () {
                 if (ModalRoute.of(context)?.isCurrent ?? false) {
-                  Navigator.of(
-                    context,
-                  ).maybePop(_mediaUrls.isEmpty ? null : _currentIndex);
+                  Navigator.of(context)
+                      .maybePop(_mediaUrls.isEmpty ? null : _currentIndex);
                 }
               },
               const SingleActivator(LogicalKeyboardKey.arrowLeft): () {

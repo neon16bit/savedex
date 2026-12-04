@@ -39,34 +39,60 @@ class RedGifsApiService {
     _client.close();
   }
 
+  static const String defaultUserAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
   static String? extractId(String urlOrId) {
     final trimmed = urlOrId.trim();
     if (trimmed.isEmpty) return null;
 
-    final uri = Uri.tryParse(trimmed);
-    if (uri == null || !trimmed.contains('/')) {
-      return trimmed;
+    final withoutFragment = trimmed.split('#').first;
+    final uri = Uri.tryParse(withoutFragment);
+    if (uri == null || !withoutFragment.contains('/')) {
+      final clean = withoutFragment.split('?').first.trim();
+      if (clean.isEmpty || _looksLikeMediaFilename(clean)) return null;
+      return clean;
     }
 
-    final pathSegments = uri.pathSegments;
+    final pathSegments = uri.pathSegments
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (pathSegments.isEmpty) return null;
+
     final watchIndex = pathSegments.indexWhere(
       (s) => s.toLowerCase() == 'watch' || s.toLowerCase() == 'ifr',
     );
     if (watchIndex != -1 && watchIndex + 1 < pathSegments.length) {
-      final candidate = pathSegments[watchIndex + 1].trim();
-      return candidate.isNotEmpty ? candidate : null;
-    } else if (pathSegments.isNotEmpty) {
-      final candidate = pathSegments.last.trim();
-      return candidate.isNotEmpty ? candidate : null;
+      final candidate = pathSegments[watchIndex + 1];
+      if (candidate.isEmpty || _looksLikeMediaFilename(candidate)) return null;
+      return candidate;
     }
-    return null;
+
+    final candidate = pathSegments.last;
+    if (candidate.isEmpty || _looksLikeMediaFilename(candidate)) return null;
+    return candidate;
+  }
+
+  static bool _looksLikeMediaFilename(String segment) {
+    final lower = segment.toLowerCase();
+    return lower.endsWith('.mp4') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.gif') ||
+        lower.endsWith('.m3u8');
   }
 
   Map<String, String> _buildHeaders(String? userAgent, {String? token}) {
+    final ua = (userAgent != null && userAgent.trim().isNotEmpty)
+        ? userAgent.trim()
+        : defaultUserAgent;
     return {
       'Accept': 'application/json',
-      if (userAgent != null && userAgent.trim().isNotEmpty)
-        'User-Agent': userAgent.trim(),
+      'User-Agent': ua,
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
@@ -103,6 +129,7 @@ class RedGifsApiService {
   Future<RedGifsVideoInfo?> fetchVideoInfo(
     String urlOrId, {
     String? userAgent,
+    bool retryOnAuthFailure = true,
   }) async {
     final id = extractId(urlOrId);
     if (id == null || id.isEmpty) return null;
@@ -121,6 +148,13 @@ class RedGifsApiService {
       if (res.statusCode == 401 || res.statusCode == 403) {
         _cachedToken = null;
         _tokenExpiry = null;
+        if (retryOnAuthFailure) {
+          return await fetchVideoInfo(
+            urlOrId,
+            userAgent: userAgent,
+            retryOnAuthFailure: false,
+          );
+        }
         return null;
       }
 
