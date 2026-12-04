@@ -498,6 +498,7 @@ class AppDatabase extends _$AppDatabase {
     bool? isNsfw,
     bool? isStarred,
     bool? isArchived,
+    bool? isArchiveRecovered,
     Set<int> collectionIds = const {},
     SortOption sortOption = SortOption.savedOrderDesc,
     DateTime? dateRangeStart,
@@ -510,6 +511,11 @@ class AppDatabase extends _$AppDatabase {
 
       if (isArchived != null) {
         predicate = predicate & tbl.isArchived.equals(isArchived);
+      }
+
+      if (isArchiveRecovered != null) {
+        predicate =
+            predicate & tbl.isArchiveRecovered.equals(isArchiveRecovered);
       }
 
       if (itemType != null) {
@@ -868,6 +874,10 @@ class AppDatabase extends _$AppDatabase {
     if (filter.isArchived != null) {
       where.add('s.is_archived = ?');
       vars.add(Variable.withBool(filter.isArchived!));
+    }
+    if (filter.isArchiveRecovered != null) {
+      where.add('s.is_archive_recovered = ?');
+      vars.add(Variable.withBool(filter.isArchiveRecovered!));
     }
     if (filter.itemType != null) {
       where.add('s.item_type = ?');

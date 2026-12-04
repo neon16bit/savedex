@@ -620,6 +620,7 @@ class FilterCriteria {
   final bool? isNsfw;
   final bool? isStarred;
   final bool? isArchived;
+  final bool? isArchiveRecovered;
   final Set<int> selectedCollectionIds;
   final SortOption sortOption;
   final bool groupCommentsByPost;
@@ -637,6 +638,7 @@ class FilterCriteria {
     this.isNsfw,
     this.isStarred,
     this.isArchived = false,
+    this.isArchiveRecovered,
     this.selectedCollectionIds = const {},
     this.sortOption = SortOption.savedOrderDesc,
     this.groupCommentsByPost = false,
@@ -657,6 +659,7 @@ class FilterCriteria {
       enrichmentStatus != null ||
       isNsfw != null ||
       isStarred != null ||
+      isArchiveRecovered != null ||
       selectedCollectionIds.isNotEmpty ||
       dateRangeStart != null ||
       dateRangeEnd != null;
@@ -672,6 +675,7 @@ class FilterCriteria {
     bool? isNsfw,
     bool? isStarred,
     bool? isArchived,
+    bool? isArchiveRecovered,
     Set<int>? selectedCollectionIds,
     SortOption? sortOption,
     bool? groupCommentsByPost,
@@ -683,6 +687,7 @@ class FilterCriteria {
     bool clearNsfw = false,
     bool clearStarred = false,
     bool clearArchived = false,
+    bool clearArchiveRecovered = false,
     bool clearDateRange = false,
     bool clearDateRangeStart = false,
     bool clearDateRangeEnd = false,
@@ -700,6 +705,9 @@ class FilterCriteria {
       isNsfw: clearNsfw ? null : (isNsfw ?? this.isNsfw),
       isStarred: clearStarred ? null : (isStarred ?? this.isStarred),
       isArchived: clearArchived ? null : (isArchived ?? this.isArchived),
+      isArchiveRecovered: clearArchiveRecovered
+          ? null
+          : (isArchiveRecovered ?? this.isArchiveRecovered),
       selectedCollectionIds:
           selectedCollectionIds ?? this.selectedCollectionIds,
       sortOption: sortOption ?? this.sortOption,
@@ -727,6 +735,7 @@ class FilterCriteria {
         other.isNsfw == isNsfw &&
         other.isStarred == isStarred &&
         other.isArchived == isArchived &&
+        other.isArchiveRecovered == isArchiveRecovered &&
         setEquals(other.selectedCollectionIds, selectedCollectionIds) &&
         other.sortOption == sortOption &&
         other.groupCommentsByPost == groupCommentsByPost &&
@@ -746,6 +755,7 @@ class FilterCriteria {
     isNsfw,
     isStarred,
     isArchived,
+    isArchiveRecovered,
     Object.hashAllUnordered(selectedCollectionIds),
     sortOption,
     groupCommentsByPost,

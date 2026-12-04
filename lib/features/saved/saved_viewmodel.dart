@@ -190,6 +190,10 @@ class SavedFeedPaginationNotifier extends AsyncNotifier<SavedFeedState> {
   }) {
     if (f.isStarred != null && item.isStarred != f.isStarred) return false;
     if (f.isArchived != null && item.isArchived != f.isArchived) return false;
+    if (f.isArchiveRecovered != null &&
+        item.isArchiveRecovered != f.isArchiveRecovered) {
+      return false;
+    }
     if (f.isNsfw != null) {
       final effectiveNsfw = item.isNsfw || (isSubredditNsfw ?? false);
       if (effectiveNsfw != f.isNsfw) return false;

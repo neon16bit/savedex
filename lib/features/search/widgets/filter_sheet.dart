@@ -573,6 +573,23 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     }
   }
 
+  void _toggleArchiveRecoveredOnly(
+    FilterCriteria filter,
+    SearchFilterViewModel? viewModel,
+    bool archiveRecoveredOnly,
+  ) {
+    if (widget.isScoped) {
+      widget.onScopedFilterChanged!(
+        filter.copyWith(
+          isArchiveRecovered: archiveRecoveredOnly ? true : null,
+          clearArchiveRecovered: !archiveRecoveredOnly,
+        ),
+      );
+    } else {
+      viewModel?.toggleArchiveRecoveredOnly(archiveRecoveredOnly);
+    }
+  }
+
   void _selectAllQuickFilters(
     FilterCriteria filter,
     SearchFilterViewModel? viewModel,
@@ -583,6 +600,7 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
         filter.copyWith(
           clearItemType: true,
           clearStarred: true,
+          clearArchiveRecovered: true,
           clearNsfw: true,
         ),
       );
@@ -787,6 +805,7 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
     final isAllSelected =
         filter.itemType == null &&
         filter.isStarred != true &&
+        filter.isArchiveRecovered != true &&
         effectiveIsNsfw == null;
 
     final quickAndMediaFilters = Column(
@@ -866,6 +885,16 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     ),
                     colorScheme: colorScheme,
                   ),
+                  _buildCompactChoiceChip(
+                    label: 'Archived',
+                    isSelected: filter.isArchiveRecovered == true,
+                    onSelected: () => _toggleArchiveRecoveredOnly(
+                      filter,
+                      viewModel,
+                      filter.isArchiveRecovered != true,
+                    ),
+                    colorScheme: colorScheme,
+                  ),
                 ],
               ),
             ],
@@ -934,7 +963,9 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                       width: 40,
                       height: 4.5,
                       decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.7,
+                        ),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),

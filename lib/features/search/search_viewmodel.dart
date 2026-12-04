@@ -71,6 +71,7 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
     state = state.copyWith(
       clearItemType: true,
       clearStarred: true,
+      clearArchiveRecovered: true,
       clearNsfw: true,
     );
   }
@@ -133,6 +134,13 @@ class SearchFilterViewModel extends Notifier<FilterCriteria> {
     state = state.copyWith(
       isStarred: starredOnly ? true : null,
       clearStarred: !starredOnly,
+    );
+  }
+
+  void toggleArchiveRecoveredOnly(bool archiveRecoveredOnly) {
+    state = state.copyWith(
+      isArchiveRecovered: archiveRecoveredOnly ? true : null,
+      clearArchiveRecovered: !archiveRecoveredOnly,
     );
   }
 
