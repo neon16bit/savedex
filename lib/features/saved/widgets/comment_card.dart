@@ -284,6 +284,13 @@ class CommentCard extends ConsumerWidget {
                           children: [
                             ItemStarButton(item: item),
                             const SizedBox(width: 8),
+                            ItemRedditButton(
+                              permalink: item.fullPermalink,
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             ItemOptionsMenu(item: item),
                           ],
                         ),

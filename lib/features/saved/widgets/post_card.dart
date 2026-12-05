@@ -15,11 +15,7 @@ class PostCard extends ConsumerStatefulWidget {
 
   static const bool debugShowMediaTypeBadge = false;
 
-  const PostCard({
-    super.key,
-    required this.item,
-    this.isDesktopCard = false,
-  });
+  const PostCard({super.key, required this.item, this.isDesktopCard = false});
 
   @override
   ConsumerState<PostCard> createState() => _PostCardState();
@@ -81,12 +77,7 @@ class _PostCardState extends ConsumerState<PostCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                isDesktopCard ? 14 : 10,
-                16,
-                0,
-              ),
+              padding: EdgeInsets.fromLTRB(16, isDesktopCard ? 14 : 10, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -417,6 +408,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                           children: [
                             ItemStarButton(item: item),
                             const SizedBox(width: 8),
+                            ItemRedditButton(
+                              permalink: item.fullPermalink,
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             ItemOptionsMenu(item: item),
                           ],
                         ),
@@ -439,10 +437,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     );
 
     if (isDesktopCard) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: card,
-      );
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: card);
     }
     return card;
   }
