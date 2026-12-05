@@ -66,6 +66,43 @@ class CollectionBadge extends StatelessWidget {
   }
 }
 
+class AddToCollectionBadge extends StatelessWidget {
+  final VoidCallback onTap;
+  final double iconSize;
+  final EdgeInsetsGeometry padding;
+
+  const AddToCollectionBadge({
+    super.key,
+    required this.onTap,
+    this.iconSize = 20,
+    this.padding = const EdgeInsets.all(4),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: 'Add to collection',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(100),
+          onTap: onTap,
+          child: Padding(
+            padding: padding,
+            child: Icon(
+              Icons.bookmark_add_outlined,
+              size: iconSize,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class CollectionBadgeRow extends ConsumerWidget {
   final String itemId;
   final List<Collection> initialCollections;
@@ -73,6 +110,7 @@ class CollectionBadgeRow extends ConsumerWidget {
   final bool isInteractive;
   final bool leadingSpacing;
   final int maxBadges;
+  final bool showAddWhenEmpty;
 
   const CollectionBadgeRow({
     super.key,
@@ -82,6 +120,7 @@ class CollectionBadgeRow extends ConsumerWidget {
     this.isInteractive = true,
     this.leadingSpacing = true,
     this.maxBadges = 1,
+    this.showAddWhenEmpty = true,
   });
 
   @override
@@ -93,7 +132,20 @@ class CollectionBadgeRow extends ConsumerWidget {
     );
     final collections = overrideCollections ?? initialCollections;
 
-    if (collections.isEmpty) return const SizedBox.shrink();
+    if (collections.isEmpty) {
+      if (!showAddWhenEmpty || !isInteractive) {
+        return const SizedBox.shrink();
+      }
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leadingSpacing) const SizedBox(width: 6),
+          AddToCollectionBadge(
+            onTap: () => showCollectionPickerSheet(context, itemId),
+          ),
+        ],
+      );
+    }
 
     final visibleCount = collections.length > maxBadges
         ? maxBadges

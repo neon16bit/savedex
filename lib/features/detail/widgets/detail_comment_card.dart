@@ -379,63 +379,64 @@ class DetailCommentCard extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              Consumer(
-                builder: (context, ref, _) {
-                  final colsAsync = ref.watch(
-                    itemCollectionsProvider(comment.id),
-                  );
-                  final cols = colsAsync.asData?.value ?? comment.collections;
-                  final hasCollections = cols.isNotEmpty;
-                  final hasScore = comment.score > 0;
+              Expanded(
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final colsAsync = ref.watch(
+                      itemCollectionsProvider(comment.id),
+                    );
+                    final cols = colsAsync.asData?.value ?? comment.collections;
+                    final hasScore = comment.score > 0;
 
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (hasScore)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.arrow_upward_rounded,
-                                size: 14,
-                                color: colorScheme.primary,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                DateFormatter.compactNumber(comment.score),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasScore) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(left: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.arrow_upward_rounded,
+                                  size: 14,
                                   color: colorScheme.primary,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 3),
+                                Text(
+                                  DateFormatter.compactNumber(comment.score),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '•',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colorScheme.outlineVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: CollectionBadgeRow(
+                            itemId: comment.id,
+                            initialCollections: cols,
+                            leadingSpacing: false,
                           ),
                         ),
-                      if (hasScore && hasCollections) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          '•',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: colorScheme.outlineVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
                       ],
-                      if (hasCollections)
-                        CollectionBadgeRow(
-                          itemId: comment.id,
-                          initialCollections: comment.collections,
-                          leadingSpacing: false,
-                        ),
-                    ],
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               ItemNoteButton(
                 itemId: comment.id,
                 initialNote: comment.userNote,

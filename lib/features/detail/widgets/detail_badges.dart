@@ -10,6 +10,7 @@ class DetailBadgeRow extends StatelessWidget {
   final bool isArchiveRecovered;
   final List<Collection> collections;
   final ValueChanged<Collection>? onCollectionTap;
+  final VoidCallback? onAddCollectionTap;
 
   const DetailBadgeRow({
     super.key,
@@ -19,6 +20,7 @@ class DetailBadgeRow extends StatelessWidget {
     this.isArchiveRecovered = false,
     this.collections = const [],
     this.onCollectionTap,
+    this.onAddCollectionTap,
   });
 
   @override
@@ -86,12 +88,21 @@ class DetailBadgeRow extends StatelessWidget {
           ),
         if (isArchiveRecovered)
           const ArchiveRecoveredBadge(variant: ArchiveBadgeVariant.badge),
-        for (final col in collections)
-          CollectionBadge(
-            collection: col,
-            onTap: onCollectionTap != null ? () => onCollectionTap!(col) : null,
-            fontSize: 10.5,
-            iconSize: 11,
+        if (collections.isNotEmpty)
+          for (final col in collections)
+            CollectionBadge(
+              collection: col,
+              onTap: onCollectionTap != null
+                  ? () => onCollectionTap!(col)
+                  : null,
+              fontSize: 10.5,
+              iconSize: 11,
+            )
+        else if (onAddCollectionTap != null)
+          AddToCollectionBadge(
+            onTap: onAddCollectionTap!,
+            iconSize: 18,
+            padding: const EdgeInsets.all(2),
           ),
       ],
     );

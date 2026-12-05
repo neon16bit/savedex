@@ -444,6 +444,11 @@ class _ItemDetailViewState extends ConsumerState<ItemDetailView> {
                                         context,
                                         item.id,
                                       ),
+                                  onAddCollectionTap: () =>
+                                      showCollectionPickerSheet(
+                                        context,
+                                        item.id,
+                                      ),
                                 );
                               },
                             ),
