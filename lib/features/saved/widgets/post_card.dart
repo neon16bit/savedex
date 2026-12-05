@@ -350,75 +350,78 @@ class _PostCardState extends ConsumerState<PostCard> {
                     const SizedBox(height: 8),
                   ],
 
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: CollectionBadgeRow(
-                                itemId: item.id,
-                                initialCollections: item.collections,
-                                leadingSpacing: false,
-                                maxBadges: 1,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: CollectionBadgeRow(
+                                  itemId: item.id,
+                                  initialCollections: item.collections,
+                                  leadingSpacing: false,
+                                  maxBadges: 1,
+                                ),
                               ),
-                            ),
 
-                            NoteIndicatorBadge(
-                              itemId: item.id,
-                              initialNote: item.userNote,
-                            ),
+                              NoteIndicatorBadge(
+                                itemId: item.id,
+                                initialNote: item.userNote,
+                              ),
 
-                            if (PostCard.debugShowMediaTypeBadge &&
-                                item.mediaType != MediaType.text) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      _getMediaIcon(item.mediaType),
-                                      size: 11,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                    const SizedBox(width: 3.5),
-                                    Text(
-                                      item.mediaType.name.toUpperCase(),
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.2,
+                              if (PostCard.debugShowMediaTypeBadge &&
+                                  item.mediaType != MediaType.text) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 3.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _getMediaIcon(item.mediaType),
+                                        size: 11,
                                         color: colorScheme.onSurface,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 3.5),
+                                      Text(
+                                        item.mediaType.name.toUpperCase(),
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.2,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ItemStarButton(item: item),
+                            const SizedBox(width: 8),
+                            ItemOptionsMenu(item: item),
                           ],
                         ),
-                      ),
-
-                      const SizedBox(width: 8),
-
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ItemStarButton(item: item),
-                          const SizedBox(width: 2),
-                          ItemOptionsMenu(item: item),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

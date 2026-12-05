@@ -255,37 +255,40 @@ class CommentCard extends ConsumerWidget {
 
                   const SizedBox(height: 6),
 
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Row(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: CollectionBadgeRow(
+                                  itemId: item.id,
+                                  initialCollections: item.collections,
+                                  leadingSpacing: false,
+                                  maxBadges: 1,
+                                ),
+                              ),
+                              NoteIndicatorBadge(
+                                itemId: item.id,
+                                initialNote: item.userNote,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Flexible(
-                              child: CollectionBadgeRow(
-                                itemId: item.id,
-                                initialCollections: item.collections,
-                                leadingSpacing: false,
-                                maxBadges: 1,
-                              ),
-                            ),
-                            NoteIndicatorBadge(
-                              itemId: item.id,
-                              initialNote: item.userNote,
-                            ),
+                            ItemStarButton(item: item),
+                            const SizedBox(width: 8),
+                            ItemOptionsMenu(item: item),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ItemStarButton(item: item),
-                          const SizedBox(width: 2),
-                          ItemOptionsMenu(item: item),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
