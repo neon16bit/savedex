@@ -74,7 +74,7 @@ class AddToCollectionBadge extends StatelessWidget {
   const AddToCollectionBadge({
     super.key,
     required this.onTap,
-    this.iconSize = 20,
+    this.iconSize = 22,
     this.padding = const EdgeInsets.all(4),
   });
 

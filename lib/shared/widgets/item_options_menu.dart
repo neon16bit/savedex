@@ -35,10 +35,10 @@ class ItemOptionsMenu extends ConsumerWidget {
           padding: const EdgeInsets.all(4),
           child: isEnriching
               ? SizedBox(
-                  width: 22,
-                  height: 22,
+                  width: 24,
+                  height: 24,
                   child: Padding(
-                    padding: const EdgeInsets.all(2),
+                    padding: const EdgeInsets.all(3),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: colorScheme.primary,
@@ -47,7 +47,7 @@ class ItemOptionsMenu extends ConsumerWidget {
                 )
               : Icon(
                   Icons.more_vert_rounded,
-                  size: 22,
+                  size: 24,
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                 ),
         ),

@@ -256,7 +256,7 @@ class CommentCard extends ConsumerWidget {
                   const SizedBox(height: 6),
 
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(
                       children: [
                         Expanded(

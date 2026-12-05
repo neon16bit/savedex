@@ -32,7 +32,7 @@ class ItemRedditButton extends StatelessWidget {
   const ItemRedditButton({
     super.key,
     required this.permalink,
-    this.size = 18,
+    this.size = 20,
     this.padding = const EdgeInsets.all(5),
     this.color,
   });
