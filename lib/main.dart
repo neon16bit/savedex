@@ -22,6 +22,7 @@ Future<PackageInfo?> _loadPackageInfo() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 200 << 20; // 200 MB
   MediaKit.ensureInitialized();
   ForegroundEnrichmentService.initCommunicationPort();
   final (prefs, packageInfo) = await (
@@ -93,9 +94,7 @@ class SavedexApp extends ConsumerWidget {
         final darkTheme = AppTheme.catppuccinTheme(
           palette: darkPalette,
           accentName: darkAccent,
-          accentOverride: themeSettings.useDynamicColor
-              ? rawDarkDynamic
-              : null,
+          accentOverride: themeSettings.useDynamicColor ? rawDarkDynamic : null,
           isAmoled: themeSettings.isAmoled,
           useSeedOnly: themeSettings.useCatppuccinSeed,
         );

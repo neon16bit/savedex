@@ -1812,6 +1812,7 @@ class _ScopedFeedViewState extends ConsumerState<ScopedFeedView> {
             return CustomScrollView(
               key: const PageStorageKey<String>('scoped_feed_scroll'),
               controller: _scrollController,
+              scrollCacheExtent: const ScrollCacheExtent.pixels(1000.0),
               physics: const AlwaysScrollableScrollPhysics(),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
@@ -1857,6 +1858,7 @@ class _ScopedFeedViewState extends ConsumerState<ScopedFeedView> {
             return CustomScrollView(
               key: const PageStorageKey<String>('scoped_feed_scroll'),
               controller: _scrollController,
+              scrollCacheExtent: const ScrollCacheExtent.pixels(1000.0),
               physics: const AlwaysScrollableScrollPhysics(),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [

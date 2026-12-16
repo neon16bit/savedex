@@ -831,6 +831,8 @@ class _SavedViewState extends ConsumerState<SavedView> {
                                   'saved_feed_scroll',
                                 ),
                                 controller: _scrollController,
+                                scrollCacheExtent:
+                                    const ScrollCacheExtent.pixels(1000.0),
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 keyboardDismissBehavior:
                                     ScrollViewKeyboardDismissBehavior.onDrag,
@@ -890,6 +892,8 @@ class _SavedViewState extends ConsumerState<SavedView> {
                                   'saved_feed_scroll',
                                 ),
                                 controller: _scrollController,
+                                scrollCacheExtent:
+                                    const ScrollCacheExtent.pixels(1000.0),
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 keyboardDismissBehavior:
                                     ScrollViewKeyboardDismissBehavior.onDrag,

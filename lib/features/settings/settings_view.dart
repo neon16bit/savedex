@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:savedex/core/providers/providers.dart';
 import 'package:savedex/core/utils/external_url_launcher.dart';
+import 'package:savedex/core/utils/media_aspect_ratio_cache.dart';
 import 'package:savedex/core/utils/responsive_layout.dart';
 import 'package:savedex/data/repositories/settings_repository.dart';
 import 'package:savedex/data/services/github_update_service.dart';
@@ -2327,6 +2328,7 @@ class _ImageCacheTileState extends ConsumerState<_ImageCacheTile> {
       }
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
+      MediaAspectRatioCache.clear();
       await _loadCacheSize();
       if (mounted) {
         showAppSnackBar(context, 'Image cache cleared successfully');

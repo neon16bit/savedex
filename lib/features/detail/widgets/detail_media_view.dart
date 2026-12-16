@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:savedex/core/constants/constants.dart';
 import 'package:savedex/core/providers/providers.dart';
 import 'package:savedex/core/utils/external_url_launcher.dart';
+import 'package:savedex/core/utils/media_aspect_ratio_cache.dart';
 import 'package:savedex/core/utils/responsive_layout.dart';
 import 'package:savedex/data/models/saved_item_model.dart';
 import 'package:savedex/data/services/media_download_service.dart';
@@ -49,6 +50,7 @@ class _ItemMediaViewState extends State<ItemMediaView> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _galleryAspectRatio = _lookupGalleryAspectRatio(widget.item);
     _pageController = PageController(initialPage: _currentIndex);
   }
 
@@ -57,7 +59,7 @@ class _ItemMediaViewState extends State<ItemMediaView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.item.id != widget.item.id) {
       _currentIndex = widget.initialIndex;
-      _galleryAspectRatio = null;
+      _galleryAspectRatio = _lookupGalleryAspectRatio(widget.item);
       if (_pageController.hasClients) {
         _pageController.jumpToPage(_currentIndex);
       }
@@ -68,6 +70,22 @@ class _ItemMediaViewState extends State<ItemMediaView> {
         _pageController.jumpToPage(_currentIndex);
       }
     }
+  }
+
+  double? _lookupGalleryAspectRatio(SavedItem item) {
+    final urls = item.galleryPreviewUrls;
+    if (urls.isEmpty) return null;
+    final cached = MediaAspectRatioCache.getRatio(urls.first);
+    if (cached == null) return null;
+    return cached.clamp(0.65, 1.8);
+  }
+
+  int _resolveCacheWidth(BuildContext context, double logicalWidth) {
+    if (!logicalWidth.isFinite || logicalWidth <= 0) return 1000;
+    final raw = (logicalWidth * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(320, 1000);
+    return (((raw + 63) ~/ 64) * 64).clamp(320, 1000);
   }
 
   @override
@@ -149,11 +167,14 @@ class _ItemMediaViewState extends State<ItemMediaView> {
     required ColorScheme colorScheme,
     bool isGallery = false,
     bool isFirstItem = false,
+    double loadingHeight = 180,
+    double failedHeight = 100,
+    int cacheWidth = 1000,
   }) {
     return ExtendedImage.network(
       url,
       width: double.infinity,
-      cacheWidth: 1000,
+      cacheWidth: cacheWidth,
       fit: fit,
       cache: true,
       retries: 1,
@@ -161,7 +182,7 @@ class _ItemMediaViewState extends State<ItemMediaView> {
       loadStateChanged: (state) {
         if (state.extendedImageLoadState == LoadState.loading) {
           return Container(
-            height: 180,
+            height: loadingHeight,
             color: Colors.black,
             child: const Center(
               child: SizedBox(
@@ -175,24 +196,27 @@ class _ItemMediaViewState extends State<ItemMediaView> {
             ),
           );
         }
-        if (isGallery &&
-            state.extendedImageLoadState == LoadState.completed &&
-            (isFirstItem || _galleryAspectRatio == null)) {
+        if (state.extendedImageLoadState == LoadState.completed) {
           final info = state.extendedImageInfo;
           if (info != null && info.image.width > 0 && info.image.height > 0) {
-            final r = (info.image.width / info.image.height).clamp(0.65, 1.8);
-            if (_galleryAspectRatio != r) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && (isFirstItem || _galleryAspectRatio == null)) {
-                  setState(() => _galleryAspectRatio = r);
-                }
-              });
+            final rawRatio = info.image.width / info.image.height;
+            MediaAspectRatioCache.putRatio(url, rawRatio);
+            if (isGallery && (isFirstItem || _galleryAspectRatio == null)) {
+              final r = rawRatio.clamp(0.65, 1.8);
+              if (_galleryAspectRatio != r) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && (isFirstItem || _galleryAspectRatio == null)) {
+                    setState(() => _galleryAspectRatio = r);
+                  }
+                });
+              }
             }
           }
         }
         if (state.extendedImageLoadState == LoadState.failed) {
+          MediaAspectRatioCache.markFailed(url);
           return Container(
-            height: 100,
+            height: failedHeight,
             color: Colors.black,
             child: Center(
               child: Icon(
@@ -238,6 +262,10 @@ class _ItemMediaViewState extends State<ItemMediaView> {
                     final boundedHeight = maxH != null
                         ? targetHeight.clamp(maxH < 220.0 ? maxH : 220.0, maxH)
                         : targetHeight;
+                    final cacheWidth = _resolveCacheWidth(
+                      context,
+                      constraints.maxWidth,
+                    );
                     return SizedBox(
                       width: constraints.maxWidth,
                       height: boundedHeight,
@@ -264,6 +292,8 @@ class _ItemMediaViewState extends State<ItemMediaView> {
                                     colorScheme: colorScheme,
                                     isGallery: true,
                                     isFirstItem: index == 0,
+                                    loadingHeight: boundedHeight,
+                                    cacheWidth: cacheWidth,
                                   ),
                                   if (isVid || isG)
                                     _buildPlayBadge(isVideo: isVid),
@@ -318,30 +348,56 @@ class _ItemMediaViewState extends State<ItemMediaView> {
                   },
                 )
               else if (singleUrl != null) ...[
-                () {
-                  final isVid = item.isVideo || _isIndexVideo(0, urls);
-                  final isG = !isVid && (item.isGif || _isIndexGif(0, urls));
-                  final image = ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: widget.maxMediaHeight ?? double.infinity,
-                    ),
-                    child: _buildImage(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isVid = item.isVideo || _isIndexVideo(0, urls);
+                    final isG = !isVid && (item.isGif || _isIndexGif(0, urls));
+                    final cacheWidth = _resolveCacheWidth(
+                      context,
+                      constraints.maxWidth,
+                    );
+                    final cachedRatio = MediaAspectRatioCache.getRatio(
                       singleUrl,
-                      fit: widget.maxMediaHeight != null
-                          ? BoxFit.contain
-                          : BoxFit.fitWidth,
-                      colorScheme: colorScheme,
-                      isGallery: false,
-                    ),
-                  );
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      image,
-                      if (isVid || isG) _buildPlayBadge(isVideo: isVid),
-                    ],
-                  );
-                }(),
+                    );
+                    final double loadingHeight;
+                    if (cachedRatio != null &&
+                        constraints.hasBoundedWidth &&
+                        constraints.maxWidth > 0) {
+                      final naturalHeight = constraints.maxWidth / cachedRatio;
+                      loadingHeight = widget.maxMediaHeight != null
+                          ? naturalHeight.clamp(0.0, widget.maxMediaHeight!)
+                          : naturalHeight;
+                    } else if (MediaAspectRatioCache.isFailed(singleUrl)) {
+                      loadingHeight = 100.0;
+                    } else {
+                      loadingHeight = widget.maxMediaHeight != null
+                          ? 180.0.clamp(0.0, widget.maxMediaHeight!)
+                          : 180.0;
+                    }
+                    final image = ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: widget.maxMediaHeight ?? double.infinity,
+                      ),
+                      child: _buildImage(
+                        singleUrl,
+                        fit: widget.maxMediaHeight != null
+                            ? BoxFit.contain
+                            : BoxFit.fitWidth,
+                        colorScheme: colorScheme,
+                        isGallery: false,
+                        loadingHeight: loadingHeight,
+                        cacheWidth: cacheWidth,
+                      ),
+                    );
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        image,
+                        if (isVid || isG) _buildPlayBadge(isVideo: isVid),
+                      ],
+                    );
+                  },
+                ),
               ],
             ],
           ),
