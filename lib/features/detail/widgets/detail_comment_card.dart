@@ -386,12 +386,13 @@ class DetailCommentCard extends StatelessWidget {
                       itemCollectionsProvider(comment.id),
                     );
                     final cols = colsAsync.asData?.value ?? comment.collections;
+                    final hasCollections = cols.isNotEmpty;
                     final hasScore = comment.score > 0;
 
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (hasScore) ...[
+                        if (hasScore)
                           Padding(
                             padding: const EdgeInsets.only(left: 2),
                             child: Row(
@@ -414,6 +415,7 @@ class DetailCommentCard extends StatelessWidget {
                               ],
                             ),
                           ),
+                        if (hasScore && hasCollections) ...[
                           const SizedBox(width: 6),
                           Text(
                             '•',
@@ -424,13 +426,15 @@ class DetailCommentCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                         ],
-                        Flexible(
-                          child: CollectionBadgeRow(
-                            itemId: comment.id,
-                            initialCollections: cols,
-                            leadingSpacing: false,
+                        if (hasCollections)
+                          Flexible(
+                            child: CollectionBadgeRow(
+                              itemId: comment.id,
+                              initialCollections: cols,
+                              leadingSpacing: false,
+                              showAddWhenEmpty: false,
+                            ),
                           ),
-                        ),
                       ],
                     );
                   },
