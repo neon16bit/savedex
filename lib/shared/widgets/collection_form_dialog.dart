@@ -39,6 +39,7 @@ class CollectionFormDialog extends ConsumerStatefulWidget {
 class _CollectionFormDialogState extends ConsumerState<CollectionFormDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _descController;
+  late final int? _legacyColor;
   late int _selectedColor;
   bool _isSaving = false;
   String? _errorMessage;
@@ -54,8 +55,12 @@ class _CollectionFormDialogState extends ConsumerState<CollectionFormDialog> {
     _descController = TextEditingController(
       text: widget.initialCollection?.description ?? '',
     );
-    _selectedColor =
-        widget.initialCollection?.colorValue ?? kCollectionPresetColors.first;
+    final initialColor = widget.initialCollection?.colorValue;
+    _legacyColor =
+        initialColor != null && !kCollectionPresetColors.contains(initialColor)
+        ? initialColor
+        : null;
+    _selectedColor = initialColor ?? kCollectionPresetColors.first;
   }
 
   @override
@@ -198,43 +203,56 @@ class _CollectionFormDialogState extends ConsumerState<CollectionFormDialog> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: kCollectionPresetColors.map((colorVal) {
-                final isSelected = colorVal == _selectedColor;
-                final color = Color(colorVal);
+              children:
+                  (_legacyColor != null
+                          ? [_legacyColor, ...kCollectionPresetColors]
+                          : kCollectionPresetColors)
+                      .map((colorVal) {
+                        final isSelected = colorVal == _selectedColor;
+                        final color = Color(colorVal);
+                        final checkColor =
+                            ThemeData.estimateBrightnessForColor(color) ==
+                                Brightness.light
+                            ? const Color(0xFF181926)
+                            : Colors.white;
 
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedColor = colorVal),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isSelected ? Colors.white : Colors.transparent,
-                        width: 2.5,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.6),
-                                blurRadius: 6,
-                                spreadRadius: 1,
+                        return GestureDetector(
+                          onTap: () =>
+                              setState(() => _selectedColor = colorVal),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? colorScheme.onSurface
+                                    : Colors.transparent,
+                                width: 2.5,
                               ),
-                            ]
-                          : null,
-                    ),
-                    child: isSelected
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
-                );
-              }).toList(),
+                              boxShadow: isSelected
+                                  ? [
+                                      BoxShadow(
+                                        color: color.withValues(alpha: 0.6),
+                                        blurRadius: 6,
+                                        spreadRadius: 1,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: isSelected
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: checkColor,
+                                  )
+                                : null,
+                          ),
+                        );
+                      })
+                      .toList(),
             ),
           ],
         ),

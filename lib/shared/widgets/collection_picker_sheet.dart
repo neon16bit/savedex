@@ -7,15 +7,15 @@ import 'package:savedex/shared/widgets/collection_form_dialog.dart';
 import 'package:savedex/shared/widgets/frosted_surface.dart';
 
 const List<int> kCollectionPresetColors = [
-  0xFFFF4500, // reddit orange
-  0xFFE53935, // crimson
-  0xFFFFA000, // amber
-  0xFF00C853, // emerald
-  0xFF00B4AB, // teal
-  0xFF1E88E5, // blue
-  0xFF5E35B1, // purple
-  0xFFE91E63, // pink
-  0xFF607D8B, // grey
+  0xFFE78284, // Catppuccin Frappe Red
+  0xFFEF9F76, // Catppuccin Frappe Peach
+  0xFFE5C890, // Catppuccin Frappe Yellow
+  0xFFA6D189, // Catppuccin Frappe Green
+  0xFF81C8BE, // Catppuccin Frappe Teal
+  0xFF8CAAEE, // Catppuccin Frappe Blue
+  0xFFCA9EE6, // Catppuccin Frappe Mauve
+  0xFFF4B8E4, // Catppuccin Frappe Pink
+  0xFF949CBB, // Catppuccin Frappe Overlay2
 ];
 
 Future<void> showCollectionPickerSheet(BuildContext context, String itemId) {

@@ -21,8 +21,9 @@ class CollectionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(collection.colorValue);
-    final textColor = color.computeLuminance() > 0.55
-        ? Colors.black87
+    final textColor =
+        ThemeData.estimateBrightnessForColor(color) == Brightness.light
+        ? const Color(0xFF181926)
         : Colors.white;
 
     final badge = Container(
