@@ -30,7 +30,9 @@ class GalleryItem extends ConsumerWidget {
               builder: (ctx) => ItemDetailView(itemId: item.id),
             ),
           );
-          ref.read(savedFeedPaginationProvider.notifier).refreshItem(item.id);
+          if (context.mounted) {
+            ref.read(savedFeedPaginationProvider.notifier).refreshItem(item.id);
+          }
         },
         child: Stack(
           fit: StackFit.expand,

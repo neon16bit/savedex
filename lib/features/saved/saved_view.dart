@@ -208,6 +208,22 @@ class _SavedViewState extends ConsumerState<SavedView> {
       },
     );
 
+    ref.listen<FeedLayoutMode>(
+      settingsViewModelProvider.select((s) => s.feedLayoutMode),
+      (prev, next) {
+        if (prev != null &&
+            prev != next &&
+            _scrollController.hasClients &&
+            _scrollController.positions.length == 1 &&
+            _scrollController.offset > 0) {
+          if (_scrollController.offset > 1500.0) {
+            setState(() => _sliverResetEpoch++);
+          }
+          _scrollController.jumpTo(0);
+        }
+      },
+    );
+
     ref.listen<int>(selectedShellTabProvider, (prev, next) {
       if (prev != 0 && next == 0) {
         WidgetsBinding.instance.addPostFrameCallback((_) {

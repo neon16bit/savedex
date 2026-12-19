@@ -1250,6 +1250,21 @@ class _ScopedFeedViewState extends ConsumerState<ScopedFeedView> {
     final feedLayoutMode = ref.watch(
       settingsViewModelProvider.select((s) => s.feedLayoutMode),
     );
+    ref.listen<FeedLayoutMode>(
+      settingsViewModelProvider.select((s) => s.feedLayoutMode),
+      (prev, next) {
+        if (prev != null &&
+            prev != next &&
+            _scrollController.hasClients &&
+            _scrollController.positions.length == 1 &&
+            _scrollController.offset > 0) {
+          if (_scrollController.offset > 1500.0) {
+            setState(() => _sliverResetEpoch++);
+          }
+          _scrollController.jumpTo(0);
+        }
+      },
+    );
     final hasActiveNonSearchFilters = _scopedFilter.hasActiveNonSearchFilters;
 
     void focusDesktopSearch() {
@@ -1710,78 +1725,79 @@ class _ScopedFeedViewState extends ConsumerState<ScopedFeedView> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHigh,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isSearching || isFiltered
-                      ? Icons.search_off_rounded
-                      : (widget.args.isCollection
-                            ? Icons.bookmark_border_rounded
-                            : (widget.args.isAuthor
-                                  ? Icons.person_outline_rounded
-                                  : Icons.tag_rounded)),
-                  size: 48,
-                  color: colorScheme.outline,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                isSearching || isFiltered
-                    ? 'No matching items'
-                    : (widget.args.isCollection
-                          ? 'Collection is empty'
-                          : (widget.args.isAuthor
-                                ? 'No saved items by this user'
-                                : 'No saved items in this subreddit')),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                isSearching || isFiltered
-                    ? 'Try different keywords or reset your filters.'
-                    : (widget.args.isCollection
-                          ? 'Tap the Collections button or 3-dot menu on any saved post or comment to add it here.'
-                          : (widget.args.isAuthor
-                                ? 'Saved posts or comments by ${widget.args.title} will appear here.'
-                                : 'Saved posts or comments from this subreddit will appear here.')),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colorScheme.onSurfaceVariant,
-                  height: 1.4,
-                  fontSize: 13,
-                ),
-              ),
-              if (isSearching || isFiltered) ...[
-                const SizedBox(height: 16),
-                FilledButton.tonal(
-                  onPressed: () {
-                    _searchDebounceTimer?.cancel();
-                    setState(() {
-                      if (isSearching) {
-                        _searchController.clear();
-                      }
-                      _scopedFilter = FilterCriteria(
-                        sortOption: _scopedFilter.sortOption,
-                        groupCommentsByPost: _scopedFilter.groupCommentsByPost,
-                      );
-                    });
-                    _loadInitial(resetScroll: true);
-                  },
-                  child: Text(
-                    isSearching && isFiltered
-                        ? 'Reset All'
-                        : (isSearching ? 'Clear Search' : 'Reset Filters'),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHigh,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isSearching || isFiltered
+                        ? Icons.search_off_rounded
+                        : (widget.args.isCollection
+                              ? Icons.bookmark_border_rounded
+                              : (widget.args.isAuthor
+                                    ? Icons.person_outline_rounded
+                                    : Icons.tag_rounded)),
+                    size: 48,
+                    color: colorScheme.outline,
                   ),
                 ),
+                const SizedBox(height: 20),
+                Text(
+                  isSearching || isFiltered
+                      ? 'No matching items'
+                      : (widget.args.isCollection
+                            ? 'Collection is empty'
+                            : (widget.args.isAuthor
+                                  ? 'No saved items by this user'
+                                  : 'No saved items in this subreddit')),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isSearching || isFiltered
+                      ? 'Try different keywords or reset your filters.'
+                      : (widget.args.isCollection
+                            ? 'Tap the Collections button or 3-dot menu on any saved post or comment to add it here.'
+                            : (widget.args.isAuthor
+                                  ? 'Saved posts or comments by ${widget.args.title} will appear here.'
+                                  : 'Saved posts or comments from this subreddit will appear here.')),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                    fontSize: 13,
+                  ),
+                ),
+                if (isSearching || isFiltered) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.tonal(
+                    onPressed: () {
+                      _searchDebounceTimer?.cancel();
+                      setState(() {
+                        if (isSearching) {
+                          _searchController.clear();
+                        }
+                        _scopedFilter = FilterCriteria(
+                          sortOption: _scopedFilter.sortOption,
+                          groupCommentsByPost:
+                              _scopedFilter.groupCommentsByPost,
+                        );
+                      });
+                      _loadInitial(resetScroll: true);
+                    },
+                    child: Text(
+                      isSearching && isFiltered
+                          ? 'Reset All'
+                          : (isSearching ? 'Clear Search' : 'Reset Filters'),
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
           ),
         ),
       );

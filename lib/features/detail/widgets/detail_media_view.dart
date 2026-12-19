@@ -51,7 +51,10 @@ class _ItemMediaViewState extends State<ItemMediaView> {
     super.initState();
     _currentIndex = widget.initialIndex;
     _galleryAspectRatio = _lookupGalleryAspectRatio(widget.item);
-    _pageController = PageController(initialPage: _currentIndex);
+    _pageController = PageController(
+      initialPage: _currentIndex,
+      keepPage: false,
+    );
   }
 
   @override
@@ -772,7 +775,10 @@ class _FullscreenMediaViewerState extends ConsumerState<FullscreenMediaViewer> {
       0,
       _mediaUrls.isNotEmpty ? _mediaUrls.length - 1 : 0,
     );
-    _pageController = ExtendedPageController(initialPage: _currentIndex);
+    _pageController = ExtendedPageController(
+      initialPage: _currentIndex,
+      keepPage: false,
+    );
   }
 
   @override
